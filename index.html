@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="NajemBank. Do you want to be rich?">
+  <meta name="theme-color" content="#000000">
+  <title>NajemBank · Do You Want to Be Rich?</title>
+  <link rel="icon" href="bank_icon.png">
+  <link rel="apple-touch-icon" href="bank_icon.png">
+  <style>
+    /* same colors as account.html */
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --tile: #1c1c1e;
+      --line: rgba(255, 255, 255, .14);
+      --text: #f5f5f7;
+      --muted: #98989f;
+      --green: #30d158;
+      --blue: #5b93ff;
+      --width: 1080px;
+      --ease: cubic-bezier(.22, 1, .36, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      position: relative;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 19px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+
+    .inner { width: 100%; max-width: var(--width); margin: 0 auto; padding: 0 16px; }
+    .muted { color: var(--muted); }
+    h2 { font-size: clamp(38px, 7vw, 76px); font-weight: 700; letter-spacing: -.035em; line-height: 1.04; text-wrap: balance; }
+    h2 + p { margin-top: 14px; }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 14px 24px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--text);
+      color: #000;
+      font: inherit;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.3;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background .2s, transform .2s var(--ease);
+    }
+    .button:hover { background: #fff; }
+    .button:active { transform: scale(.97); }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -.01em;
+      text-decoration: none;
+    }
+    .logo img { width: 28px; height: 28px; }
+
+    /* ---------- Logo and Sign In at the top: no bar, no border ---------- */
+    .header { position: absolute; inset: 0 0 auto; z-index: 3; }
+    .header .inner { display: flex; align-items: center; justify-content: space-between; height: 84px; }
+    .header .button { padding: 8px 17px; border-radius: 20px; background: rgba(255, 255, 255, .14); color: var(--text); font-size: 15px; backdrop-filter: blur(14px); }
+    .header .button:hover { background: rgba(255, 255, 255, .24); }
+    .header.hit { animation: hit .5s; }             /* the chart just crashed through the top */
+    @keyframes hit {
+      15% { transform: translateY(-7px) rotate(-.5deg); }
+      45% { transform: translateY(5px) rotate(.35deg); }
+      75% { transform: translateY(-2px); }
+    }
+
+    /* ---------- 1. The question and the big chart ---------- */
+    .hero {
+      position: relative;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      min-height: max(640px, 100svh);
+      padding: 96px 0 110px;
+      background: radial-gradient(900px 620px at 88% 40%, rgba(48, 209, 88, .2), transparent 100%), radial-gradient(900px 560px at 30% 20%, rgba(62, 116, 255, .26), transparent 100%);
+    }
+    .hero .inner { position: relative; }
+    .hero h1 { font-size: clamp(50px, min(11.4vw, 21svh), 158px); font-weight: 700; letter-spacing: -.045em; line-height: .96; }
+    .hero h1 + p { margin: 24px 0 28px; font-size: clamp(19px, 2.1vw, 25px); text-wrap: balance; }
+    .hero .button svg { width: 15px; animation: nudge 1.6s ease-in-out infinite; }
+    @keyframes nudge { 50% { transform: translateY(4px); } }
+
+    .chart { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .chart text { fill: var(--muted); font-size: 13px; }
+    .big-line { fill: none; stroke: var(--green); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 14px rgba(48, 209, 88, .75)); }
+    .crack { fill: none; stroke: #fff; stroke-width: 1.3; stroke-linejoin: bevel; opacity: .75; }
+
+    /* ---------- Banknotes ---------- */
+    .bill { position: absolute; display: block; width: 150px; aspect-ratio: 240 / 102; }
+    .rain { position: absolute; inset: 0; pointer-events: none; mask-image: linear-gradient(90deg, rgba(0, 0, 0, .5) 35%, #000 75%); }   /* darker behind the text */
+    .rain .bill {
+      top: 0;
+      left: var(--left);
+      width: var(--size);
+      opacity: var(--light);
+      animation: fall var(--time) linear var(--delay) infinite;
+    }
+    .thrown-bills { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; }
+    @keyframes fall {
+      from { transform: translate(0, -25vh) perspective(700px) rotateZ(var(--turn)) rotateX(0) rotateY(0); }
+      to   { transform: translate(var(--drift), 110vh) perspective(700px) rotateZ(calc(var(--turn) + 120deg)) rotateX(720deg) rotateY(360deg); }
+    }
+
+    /* ---------- 2. Our clients ---------- */
+    .clients { padding: 140px 0 0; }
+    .clients ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 52px; list-style: none; }
+    .clients li { display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; background: var(--tile); }
+    .portrait {
+      position: relative;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      aspect-ratio: 4 / 5;
+      background: radial-gradient(90% 70% at 50% 25%, #27408a, #0d1430 75%);
+      color: rgba(255, 255, 255, .3);
+      font-size: clamp(52px, 9vw, 104px);
+      font-weight: 700;
+      letter-spacing: -.04em;
+    }
+    .portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; transition: transform .8s var(--ease); }
+    .clients li:hover .portrait img { transform: scale(1.04); }
+    .clients h3 { font-size: clamp(18px, 2.2vw, 24px); font-weight: 600; letter-spacing: -.015em; line-height: 1.25; }
+    .about { flex: 1; display: flex; flex-direction: column; padding: 18px 20px 16px; font-size: 17px; line-height: 1.4; }
+    .about .muted { margin: 3px 0 16px; text-wrap: balance; }
+    .balance { display: flex; justify-content: space-between; gap: 16px; margin-top: auto; padding-top: 13px; border-top: 1px solid var(--line); }
+    .balance b { color: var(--green); font-weight: 600; text-align: right; }
+
+    /* ---------- 3. The bull and the bear ---------- */
+    .future { overflow: clip; padding: 150px 0 130px; }
+    .fight { display: block; width: 100%; max-height: 84svh; margin-top: 30px; overflow: visible; }
+
+    /* ---------- 4. Proud to be Lebanese ---------- */
+    .lebanon { scroll-margin-top: 80px; }
+    .tiles { display: grid; grid-template: auto 1fr / repeat(4, 1fr); gap: 16px; margin-top: 52px; }
+    .flag { grid-column: span 2; display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 22px; }
+    .tile { display: flex; flex-direction: column; justify-content: flex-end; padding: 22px; border-radius: 22px; background: var(--tile); font-size: 17px; line-height: 1.4; text-wrap: balance; }
+    .star-tile {                                    /* same blue as the bank card */
+      justify-content: space-between;
+      gap: 14px;
+      background:
+        radial-gradient(90% 90% at 90% 10%, rgba(116, 166, 255, .6) 0%, rgba(90, 140, 245, .25) 45%, transparent 100%),
+        linear-gradient(150deg, #1d449f 0%, #0e2160 45%, #060d2b 100%);
+    }
+    .star-tile b { font-size: 60px; line-height: 1.25; }
+
+    .map-tile { grid-column: 3 / 5; grid-row: 1 / 3; align-items: center; justify-content: center; overflow: hidden; padding: 44px 16px; }
+    .map { position: relative; left: 28px; width: 370px; aspect-ratio: 459.3 / 600; }
+    .map > svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 20px 44px rgba(62, 116, 255, .4)); }
+    .map ul { list-style: none; }
+    .city {
+      position: absolute;
+      left: calc(var(--x) / 459.3 * 100%);
+      top: calc(var(--y) / 600 * 100%);
+      font-size: 14px;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .city::before { content: ""; position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, .22); }
+    .city div { position: absolute; top: -10px; left: 14px; }
+    .city.sea div { top: 0; right: 14px; left: auto; text-align: right; transform: translateY(-50%); }   /* cities on the coast: text over the sea */
+    .city b { display: block; font-size: 16px; font-weight: 600; }
+    .city span { color: #c3cff0; }
+    .city.main::before { display: none; }
+    .city img { position: absolute; top: -19px; left: -19px; width: 38px; height: 38px; }
+    .city.main div { right: 24px; }
+
+    /* ---------- 5. A normal day ---------- */
+    .day { padding: 130px 0; }
+    .day ol { margin-top: 48px; list-style: none; }
+    .day li {
+      display: grid;
+      grid-template-columns: 170px 1fr auto;
+      align-items: baseline;
+      gap: 0 24px;
+      padding: 16px 20px;
+      border-radius: 18px;
+      color: var(--muted);
+    }
+    .day time { font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .day li.now { background: linear-gradient(100deg, #1d449f, #0e2160 70%); color: #fff; }
+    .day li.now::after { content: "Right now"; font-size: 15px; font-weight: 600; }
+
+    /* ---------- 6. Sign in (looks like the bank card). "See More" travels here ---------- */
+    .last {
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 120px;
+      padding: clamp(36px, 7vw, 84px) clamp(24px, 6vw, 72px);
+      border-radius: 32px;
+      background:
+        radial-gradient(60% 120% at 80% 50%, rgba(116, 166, 255, .6) 0%, rgba(90, 140, 245, .25) 45%, transparent 100%),
+        linear-gradient(150deg, #1d449f 0%, #0e2160 45%, #060d2b 100%);
+    }
+    .last-star { position: absolute; top: 50%; right: -5%; height: 135%; transform: translateY(-50%); opacity: .22; }
+    .last > :not(.last-star) { position: relative; }
+    .last h2 + p { max-width: 26em; margin: 18px 0 30px; color: #d3ddf7; }
+    .last.arrived { animation: arrive 1s var(--ease); }
+    @keyframes arrive { from { transform: scale(.93); box-shadow: 0 0 0 0 rgba(91, 147, 255, .9); } to { box-shadow: 0 0 120px 60px rgba(91, 147, 255, 0); } }
+
+    /* ---------- Footer ---------- */
+    .footer { padding: 64px 0 36px; background: #161618; font-size: 14px; line-height: 1.4; }
+    .footer .logo { font-size: 24px; }
+    .footer .logo img { width: 36px; height: 36px; }
+    .footer-links { display: grid; grid-template-columns: repeat(5, 1fr); gap: 40px 24px; margin: 44px 0 60px; }
+    .footer h3 { margin-bottom: 12px; font-size: 16px; font-weight: 600; }
+    .footer ul { list-style: none; }
+    .footer li a { display: inline-block; padding: 6px 0; }
+    .footer a:not(.logo) { color: #b4b4bb; text-decoration: none; }
+    .footer a:not(.logo):hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+    .small-print { padding: 24px max(0px, 100% - 62em) 24px 0; border-top: 1px solid var(--line); color: var(--muted); transition: color .3s; }
+    .small-print:target { color: #fff; }            /* lights up after a click on Privacy or Terms of use */
+    .footer-bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; color: #b4b4bb; }
+    .language { display: flex; align-items: center; gap: 9px; margin-right: auto; }
+    .language svg { width: 24px; height: 16px; border-radius: 2px; }
+
+    /* ---------- Smaller screens ---------- */
+    @media (max-width: 1040px) {
+      .tiles { grid-template: none / 1fr 1fr; }
+      .map-tile { grid-column: span 2; grid-row: auto; }
+      .footer-links { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 700px) {
+      body { font-size: 17px; }
+      .rain { mask-image: none; opacity: .5; }
+      .chart text { display: none; }
+      .big-line { stroke-width: 4; }
+      .clients { padding-top: 96px; }
+      .clients ul { grid-template-columns: 1fr; margin-top: 40px; }
+      .portrait { aspect-ratio: 1; }
+      .future, .day { padding: 90px 0; }
+      .fight { width: calc(100% + 32px); margin: 24px -16px 0; }
+      .tiles { grid-template-columns: 1fr; margin-top: 40px; }
+      .flag, .map-tile { grid-column: auto; }
+      .map { left: 20px; width: min(62vw, 300px); }
+      .city span { display: none; }                 /* only the names fit on a phone */
+      .city b { font-size: 14px; }
+      .day li { grid-template-columns: 1fr auto; margin: 0 -8px; padding: 14px 16px; }
+      .day time { font-size: 24px; }
+      .day li p { grid-row: 2; grid-column: 1 / -1; }
+      .last { margin-bottom: 80px; border-radius: 26px; }
+      .last-star { right: -45%; }
+      .footer-links { grid-template-columns: 1fr 1fr; }
+      .language { width: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .rain { display: none; }
+    }
+  </style>
+</head>
+<body id="top">
+
+  <!-- Drawings that are used more than once with <use href="#..."> -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#dcefd6"/><stop offset="1" stop-color="#9ccba4"/></linearGradient>
+      <symbol id="bill" viewBox="0 0 240 102">
+        <rect width="240" height="102" rx="5" fill="url(#paper)"/>
+        <g fill="none" stroke="#1d5c38">
+          <rect x="6" y="6" width="228" height="90" rx="2" stroke-width="2"/>
+          <rect x="11" y="11" width="218" height="80" rx="1" stroke-width=".7"/>
+          <g stroke-width=".6" opacity=".55">
+            <ellipse cx="120" cy="51" rx="92" ry="22"/><ellipse cx="120" cy="51" rx="84" ry="28"/><ellipse cx="120" cy="51" rx="74" ry="33"/><ellipse cx="120" cy="51" rx="62" ry="36"/>
+          </g>
+        </g>
+        <circle cx="120" cy="51" r="31" fill="#1d5c38"/>
+        <path fill="#e6f5e1" d="M120 25A26 26 0 0 0 146 51A26 26 0 0 0 120 77A26 26 0 0 0 94 51A26 26 0 0 0 120 25Z"/>
+        <g fill="#1d5c38" font-family="Georgia, serif" font-weight="700" font-size="20">
+          <text x="18" y="32">100</text><text x="222" y="32" text-anchor="end">100</text>
+          <text x="18" y="85">100</text><text x="222" y="85" text-anchor="end">100</text>
+        </g>
+      </symbol>
+
+      <!-- Lebanese flag. Cedar drawing from flag-icons, (c) 2013 Panayiotis Lipiridis, MIT license -->
+      <symbol id="flag" viewBox="-128 0 768 512">
+        <path fill="#ee161f" d="M-128 0h768v512h-768z"/>
+        <path fill="#fff" d="M-128 128h768v256h-768z"/>
+        <path fill="#00a850" d="M252.1 130c-7.8 15.5-13 15.5-26 26-5.2 5.1-13 7.7-2.6 13-10.5 5.1-15.7 7.7-20.9 18.1l2.6 2.6s10-4.8 10.4-2.6c1.8 2.1-13 10-14.9 11.3l-11 7c-13.1 10.3-21 7.7-28.7 23.3l26-2.6c5.2 18.2-13 20.8-26 28.6l-20.9 13c5.3 18.2 20.9 7.8 33.9 2.6l2.6 2.6v5.2l-26 13s-30.8 17.6-31.3 18.2c-.2 1 0 5.2 0 5.2 10.4 2.6 26 5.2 36.5 0 13-5.2 15.6-10.4 31.2-10.4a101 101 0 0 1-52 20.8v10.4c15.6 0 26 0 39-2.6l33.8-10.4c7.8 0 15.7 7.8 13 15.6-7.7 28.6-39 23.4-49.4 46.8L213 369c10.4-5.2 20.8-10.3 33.8-7.7 15.6 5.2 15.6 15.6 36.4 20.8l-5.2-13c5.2 2.6 10.4 2.6 15.7 5.2 13 5.2 15.6 10.4 31.2 7.8-13-15.6-15.6-13-26-23.4-10.4-15.6-15.7-39 0-41.6l18.2 5.2c18.2 2.6 18.2-2.6 44.2 7.8 15.7 5.2 20.9 13 39 7.8-7.7-18.2-36.3-31.2-54.6-36.4 20.9-13 15.6 5.2 44.3-2.6v-5.2C369.3 278 361.4 265 332.8 265l44.3-5.2v-5.2s-43.7-11.4-44.7-11.9c.3-1.3 1.4-3.3 4.3-4.5 8.3 5.4 33.3 4.8 34.8 4.7-.8-6.4-12.7-11.7-23-16.9 0 0-44.7-27.5-44.9-29.9.9-7 18.3 1.1 37 6.5-5.2-10.4-15.6-15.6-26-18.2l15.6-2.6c-10.4-23.4-36.4-20.8-52-31.2-10.5-7.8-10.5-13-26.1-20.7z"/>
+        <path fill="#fff" fill-rule="evenodd" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.2" d="M224 303c1.9-6.1 4.4-11.6-7.2-16.9s5.8 21.1 7.2 17zm13.7-12.3c-2.3.3-3.6 8.8 1.1 11.2 5.2.8 1-11.1-1.1-11.2m13.5-1c-2.4.8-2.5 12.8 6 10.6 8.6-2.1 0-11.5-6-10.5zM267 259c1.8-3-.1-15-7.4-10s5 10.8 7.4 10m-16-10c2.3-.9 2.5-8.3-4-6.3-6.3 1.9 2.3 7.8 4 6.3m-14.4 2.9s-4.5-6.2-8-4.9c-4.3 4.2 8.3 5 8 4.9M187 271.7c1.9.2 16-2.3 20.9-7.8s-25.1 2.3-25.1 2.4 2.8 4.9 4.2 5.4m141.1-35c.7-1.3-7.5-7.1-12.4-4.8-1.3 4.3 12.4 5.7 12.4 4.8m-27.8-14c1.6-2.2-3.5-11.3-13.7-6.2-10.2 5 10.7 9.8 13.7 6.3zm-32.1-5.3s2.5-8.2 8.6-6.6c7 5.3-8.3 6.9-8.6 6.6m-6-6.2c-1-2.3-7.3-1-14.6 3.9-7.4 4.7 16.8 1.4 14.6-4zm18.7-22.1s6.5-3 8.5 0c2.7 4.3-8.6 0-8.5 0m-5.5-2.9c-1.3-2.6-8.5-2.9-8.3 1-1.2 3 9.4 2.4 8.3-1m-17.2 0c-.7-1.5-11 0-14 6.2 5 2.4 16.3-2.3 14-6.2m-22 6.3s-13.4 8.3-14.3 14.3c.4 5.2 16.8-9.4 16.8-9.4s1.4-5.8-2.4-4.9zm-14.9-7.5c.4-1.7 6.7-5.6 7.2-5.3.5 1.7-5.1 6.3-7.2 5.3m4.3 31.6c.3-2.5-16-2.3-9.9 5.2 5.2 6.3 11-4.1 9.9-5.2m-15 10.7c-.8-1.6-2-6-4.2-6.4-1.9 0-11.7 2-12.5 3.6-.4 1.3 4.1 9.4 5.6 9.6 1.8.7 10.9-6 11.2-6.8zm88.4 55.2c.5-1.8 17.3-7.5 23-2 6.8 9.3-23.4 5-23 2m46 10.9c3.7-6.2-11.3-13.6-17.6-6.5 2.2 8.5 14.6 11.6 17.6 6.5"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <header class="header" id="header">
+    <div class="inner">
+      <a class="logo" href="#top"><img src="bank_logo.png" alt="">NajemBank</a>
+      <a class="button" href="account.html">Sign In</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. The question -->
+    <section class="hero" id="hero">
+      <svg class="chart" id="chart" aria-hidden="true"></svg>
+      <div class="rain" id="rain" aria-hidden="true"></div>
+      <div class="inner">
+        <h1>Do you want<br>to be rich?</h1>
+        <p>We drew a chart. It didn't fit on the page.</p>
+        <button class="button" id="more">See More
+          <svg viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 1.5v12M2.5 8.5l5 5 5-5"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. Our clients (the list is in the settings of the code below) -->
+    <section class="clients" id="clients">
+      <div class="inner">
+        <h2>Our clients.</h2>
+        <p class="muted">Normal people with very normal yachts.</p>
+        <ul id="clientList"></ul>
+      </div>
+    </section>
+
+    <!-- 3. The bull and the bear -->
+    <section class="future" id="future">
+      <div class="inner">
+        <h2>Bullish about the future.</h2>
+        <p class="muted">The bull works here. The bear was just leaving.</p>
+
+        <!-- a comic that lives on the page: no box behind it. The parts are pictures from the "fight" folder -->
+        <svg class="fight" id="fight" viewBox="130 -50 1130 690" role="img" aria-label="A grey bull in a green T-shirt pushes back a brown bear in a red T-shirt">
+          <defs>
+            <radialGradient id="blueGlow"><stop stop-color="#3e74ff" stop-opacity=".34"/><stop offset="1" stop-color="#3e74ff" stop-opacity="0"/></radialGradient>
+            <linearGradient id="floor" gradientUnits="userSpaceOnUse" x1="130" x2="1260"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".25" stop-color="#fff" stop-opacity=".35"/><stop offset=".75" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          </defs>
+          <ellipse cx="640" cy="330" rx="640" ry="330" fill="url(#blueGlow)"/>
+          <path stroke="url(#floor)" stroke-width="2" d="M130 615H1260"/>
+          <path id="marks" stroke="url(#floor)" stroke-width="2" stroke-dasharray="26 74 8 120 44 88 14 146" d="M130 628H1260"/>
+          <g id="dust" fill="#8f8a86"><circle/><circle/><circle/><circle/><circle/><circle/></g>
+
+          <!-- from back to front -->
+          <g id="pair">
+            <g id="farLeg"><image href="fight/far-thigh.webp" x="-66" y="-63" width="136" height="185"/><g><image href="fight/far-shin.webp" x="-48" y="-37" width="99" height="134"/><g><image href="fight/far-hoof.webp" x="-42" y="-22" width="103" height="68"/></g></g></g>
+            <g id="bullBack"><image href="fight/bull-far-arm.webp" x="426" y="332" width="398" height="154"/></g>
+            <image href="fight/bear-far-leg.webp" x="902" y="398" width="192" height="228"/>
+            <g id="bearBody">
+              <g id="bearFarArm"><image href="fight/bear-far-arm.webp" x="972" y="66" width="217" height="252"/></g>
+              <image href="fight/bear-body.webp" x="759" y="143" width="335" height="369"/>
+            </g>
+            <g id="bearLeg"><image href="fight/bear-leg.webp" x="761" y="397" width="292" height="229"/></g>
+            <g id="bearHead"><image href="fight/bear-head.webp" x="749" y="-42" width="299" height="262"/></g>
+            <g id="sweat" fill="#cfe0ff" stroke="#15100d" stroke-width="3" stroke-linejoin="round"><path d="M1046 -8C1064 -16 1080 -30 1088 -46C1098 -24 1088 4 1068 8C1056 8 1048 2 1046 -8Z"/><path d="M1080 44C1100 42 1118 32 1130 20C1132 42 1118 64 1098 62C1088 60 1082 54 1080 44Z"/></g>
+            <g id="nearLeg"><image href="fight/near-thigh.webp" x="-66" y="-63" width="136" height="185"/><g><image href="fight/near-shin.webp" x="-48" y="-37" width="99" height="134"/><g><image href="fight/near-hoof.webp" x="-42" y="-22" width="103" height="68"/></g></g></g>
+            <g id="bullFront">
+              <g id="bullTail"><image href="fight/bull-tail.webp" x="144" y="427" width="104" height="145"/></g>
+              <image href="fight/bull-body.webp" x="207" y="128" width="404" height="380"/>
+              <g id="bullHead"><image href="fight/bull-head.webp" x="445" y="17" width="350" height="371"/></g>
+              <image href="fight/bull-arm.webp" x="370" y="190" width="443" height="235"/>
+            </g>
+            <g id="bearArm"><image href="fight/bear-arm.webp" x="644" y="165" width="325" height="217"/></g>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 4. Proud to be Lebanese -->
+    <section class="lebanon" id="lebanon">
+      <div class="inner">
+        <h2>Proud to be Lebanese.</h2>
+        <p class="muted">Small country. Very big star.</p>
+
+        <div class="tiles">
+          <svg class="flag" id="lebanese-flag" role="img" aria-label="The Lebanese flag"><use href="#flag"/></svg>
+
+          <!-- Border of Lebanon: Natural Earth (public domain). The cities are placed with their real coordinates -->
+          <div class="tile map-tile" id="map">
+            <div class="map">
+              <svg viewBox="0 0 459.3 600" role="img" aria-label="Map of Lebanon">
+                <defs><linearGradient id="land" x2=".5" y2="1"><stop stop-color="#3b72ec"/><stop offset="1" stop-color="#0e2160"/></linearGradient></defs>
+                <path fill="url(#land)" stroke="#a9c5ff" stroke-opacity=".35" stroke-width="1.5" stroke-linejoin="round" d="M1.7 587.7L1.7 587.1L2.1 585.5L0.7 585.7L0.2 585.3L0.2 584.3L0 583.2L1.9 579.1L4.6 574.9L7.9 571.7L14.7 568.8L16.8 565.2L18.7 561L20.8 557.9L19 555.4L20.8 555L21.8 555.5L22.9 557.9L32.1 537.8L33.4 526.8L27.1 517.5L33.6 512.6L38.2 505.7L44 489.7L44.7 484.8L44.9 474.9L46.1 469.8L51.6 461.4L53.6 456.8L52.3 452.2L68.2 439.9L76.2 431.5L79.6 420.6L80.2 415.9L91.9 384L90 381.5L94.7 377.3L98.3 362.2L103.4 358.9L103.2 354.5L115.3 324.9L116.5 317.6L117 302.3L117.1 299.7L116.1 295.3L114.2 291.8L113.2 288.8L114.8 285.9L118.1 284.8L122.2 285.4L125.7 287L127.5 288.6L129.6 288.6L132.6 287L136.9 287.3L139.8 287.5L144.2 285.9L146.1 283.4L149.1 276.1L150.6 273.1L150.7 271.6L150.3 271L148.4 270.8L151 267.7L154.7 258.9L156.9 255.3L158.9 254.6L164 254.5L165.2 253L165.1 249.6L163.7 247.9L162 246.9L161.1 245.5L161 236.5L166 220.4L167.3 209L166.3 204.7L162 196.6L161.1 191.4L161.1 178.8L162 176.1L166.3 173L167.3 171.1L167.5 159.5L168.9 148.1L172.7 138.3L179.8 132.1L185.1 136.4L190 128.7L194.7 117L198.8 109.5L215.7 100.2L221 93L215.5 84.1L215.5 81.9L221.1 83.3L245.3 77.1L261.7 61.6L266.6 58L269.7 54.7L271.4 49.6L271.7 32.3L270.8 24.5L268.9 18L265.7 13.9L269.6 13.7L272.2 14.5L274.5 15.5L279.8 19.8L286.4 21.7L293.4 21.9L301.5 20.8L309.1 21.3L322.4 22.3L323.8 21.9L327.4 19.7L329.3 19.2L330.8 19.9L334.4 22.6L336.3 23.2L354.7 22.2L357.7 20.8L360.5 17.8L361.7 14.4L361.8 7.2L362.8 4.4L369.2 0L373.7 3L380.9 16L387 21.5L394.3 23.9L401.8 23.8L409.2 21.4L408 33L405.9 34.7L402.6 32.1L398.1 30.8L393.6 33.6L392.9 38L393.3 43.4L391.9 49.2L386 53.8L377.6 58.3L372.5 63.8L375.5 69.5L376.4 71.1L377.2 71.4L378.1 71.4L378.9 71.4L379.8 71.1L385.7 69.3L394.6 68.9L403 69.6L407.2 71L407.2 71.1L409.1 77.2L412.2 82L416.3 85.4L421.4 87.7L425.9 93.1L428.1 94.6L430.3 93.8L435.2 97.3L436.8 100.5L436.6 104.6L435.5 110.6L434.7 113.1L433.6 114.9L432.6 116.8L432.4 119.8L433.2 122.8L434.7 125.6L441.3 134.9L444.5 138.4L446.7 139.4L448.9 139.2L450.9 139.7L452.5 142.5L451.9 147.3L448.9 151.4L446.6 156.1L448.1 163L450.1 168.3L457.5 175.6L459.1 179.2L459.3 179.6L450.7 189.1L443.6 200.9L429.9 212.6L424 220.2L422.2 225.4L421.6 229.7L419.9 233.1L414.9 235.6L410.7 235.8L404.2 233.4L400.7 233.1L394.2 236.3L384.1 249.3L371.9 259.9L367.1 265.9L362.9 272.4L356.4 285.7L356.9 287.1L358.9 290.6L360.8 292.8L369.8 299.8L381.8 301.9L387.1 305.2L387.7 312.7L384 317.6L378.1 318.5L366.6 315.8L350.9 308L345.6 307L341 308.8L336.7 312.2L331.8 315.2L325.4 315.4L323 313.8L319.1 308.9L317.1 307.7L306.1 314.4L300.8 316.7L295.1 318.2L290.3 320.3L287.2 324.2L283.1 332.1L273 340.8L268.8 347.1L267 351.3L261.4 356.4L259.1 359.7L258.7 362.8L259.6 369.4L258.7 373L257.3 374.4L253.3 375.9L252.1 377.2L250.9 385L254.9 387.6L261.7 388.8L268.8 392.9L273.2 394.1L278.8 396.9L283.9 400.7L286.6 404.9L285.6 411.7L280.9 417.3L274.6 421.4L268.8 424.1L261.7 424L254.5 426.4L251 431.3L255.1 438.7L250.3 450.4L240.8 458.5L235.2 461.9L227.6 466.5L220.2 470.9L215.5 476.6L209.5 488.9L204.5 494.5L200.8 496.8L196.6 498.7L192.3 499.9L188.2 500.3L182.8 501.8L171.2 514.1L168.7 518.7L162.2 519.5L158.9 521.3L158.3 526.3L154.1 530.6L154.1 530.6L153.9 532.1L153.9 532.2L152.2 530.6L152.1 530.6L152.1 530.6L148.2 527.7L142.7 518.9L140.9 516.7L137.3 517.1L135.3 520.6L133.5 525.6L130.7 530.6L128.3 538.7L127.6 556.9L126 566.2L123.4 572.4L117.7 582.7L116.2 588.3L106.8 589.1L92.2 595.5L75 600L70.9 599.4L68.1 595.7L66 591.3L62.9 587.6L59.5 584.8L57.8 584L56.2 583.2L52.5 583.2L41.2 587L39 586.8L34.7 585.7L32.8 585.6L30.8 586.3L27.5 589L26.1 589.6L1.7 587.7Z"/>
+              </svg>
+              <ul>
+                <li class="city sea" style="--x: 229; --y: 92.2"><div><b>Tripoli</b><span>Head of sweets</span></div></li>
+                <li class="city" style="--x: 289.7; --y: 163.3"><div><b>The Cedars</b><span>Older than any bank</span></div></li>
+                <li class="city" style="--x: 339.3; --y: 251.1"><div><b>Baalbek</b><span>Columns we<br>can't afford</span></div></li>
+                <li class="city sea main" style="--x: 122.8; --y: 291.8"><img src="bank_logo.png" alt=""><div><b>Beirut</b><span>Our headquarters</span></div></li>
+                <li class="city" style="--x: 244.9; --y: 309.3"><div><b>Zahlé</b><span>Lunch department</span></div></li>
+                <li class="city sea" style="--x: 83.4; --y: 415.6"><div><b>Sidon</b><span>Has its own castle</span></div></li>
+                <li class="city sea" style="--x: 31.8; --y: 521"><div><b>Tyre</b><span>Beach office</span></div></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="tile"><p>The alphabet you're reading started on our coast. We mostly use it to write checks.</p></div>
+          <div class="tile star-tile"><b lang="ar" dir="rtl">نجم</b><p>Najem means star in Arabic. That explains the logo.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. A normal day -->
+    <section class="day" id="day">
+      <div class="inner">
+        <h2>A normal day at the office.</h2>
+        <ol id="dayList">
+          <li><time>06:00</time><p>We wake up rich. It never gets old.</p></li>
+          <li><time>09:30</time><p>The market opens. Everybody yells. Nobody knows why.</p></li>
+          <li><time>11:00</time><p>Big meeting about money. We all agree on more.</p></li>
+          <li><time>12:30</time><p>Lunch. The lobster also orders lobster.</p></li>
+          <li><time>15:00</time><p>The boss gives a speech standing on a desk. The desk gets a bonus.</p></li>
+          <li><time>16:00</time><p>The market closes. We ask if it's for sale.</p></li>
+          <li><time>18:00</time><p>We used to count the money. Now we just weigh it.</p></li>
+          <li><time>23:00</time><p>We go to sleep. The money stays up.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 6. Sign in -->
+    <div class="inner">
+      <section class="last" id="last">
+        <img class="last-star" src="bank_logo.png" alt="">
+        <h2>Your money is bored.<br>Give it a job.</h2>
+        <p>Sign in and look at your balance. Then look at ours. Then sign in again and work harder.</p>
+        <a class="button" id="lastButton" href="account.html">Sign In</a>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="inner">
+      <a class="logo" href="#top"><img src="bank_logo.png" alt="">NajemBank</a>
+
+      <nav class="footer-links" aria-label="Footer">
+        <div>
+          <h3>What's new</h3>
+          <ul>
+            <li><a href="#top">The chart that left the page</a></li>
+            <li><a href="#clients">Our famous clients</a></li>
+            <li><a href="#future">The bull and the bear</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Banking</h3>
+          <ul>
+            <li><a href="account.html">Sign in</a></li>
+            <li><a href="account.html">My balance</a></li>
+            <li><a href="account.html">My card</a></li>
+            <li><a href="account.html">My transactions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Payments</h3>
+          <ul>
+            <li><a href="checkout.html">Tap to pay</a></li>
+            <li><a href="checkout.html">Pay one dollar</a></li>
+            <li><a href="account.html">See where it went</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Company</h3>
+          <ul>
+            <li><a href="#day">A normal day</a></li>
+            <li><a href="#day">Speeches on desks</a></li>
+            <li><a href="#day">Lobster policy</a></li>
+            <li><a href="#last">Work harder</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Lebanon</h3>
+          <ul>
+            <li><a href="#lebanon">Proud to be Lebanese</a></li>
+            <li><a href="#lebanese-flag">The flag</a></li>
+            <li><a href="#map">The map</a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <p class="small-print" id="small-print">The very small print: NajemBank is a school project. It is not a real bank and it has no money at all. The famous clients are a joke and never signed anything. The lobster is fine.</p>
+
+      <div class="footer-bottom">
+        <span class="language"><svg aria-hidden="true"><use href="#flag"/></svg>English (Lebanon)</span>
+        <a href="#small-print">Privacy</a>
+        <a href="#small-print">Terms of use</a>
+        <a href="#top">Back to top</a>
+        <span>© NajemBank <span id="year"></span></span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="thrown-bills" id="thrownBills" aria-hidden="true"></div>
+
+  <script>
+    // ===== Settings: change the names, jokes and numbers here =====
+
+    // Your photos go in the "clients" folder. For the first one, name the photo jeffrey.jpg (or .png, .jpeg, .webp).
+    // Until a photo is there, the page shows the person's initials.
+    const CLIENTS = [
+      { name: 'Jeffrey Bezzos',     photo: 'jeffrey',  joke: 'Ordered one dollar. It came in a huge box.', balance: 'Yes' },
+      { name: 'Leonardo DiCapital', photo: 'leonardo', joke: 'Came for a coffee. Stayed for the money.',  balance: 'On the yacht' },
+      { name: 'Kim Cashdashian',    photo: 'kim',      joke: 'Has a card for each card.',                  balance: 'Too long to show' },
+    ];
+
+    // The words on the left side of the big chart, from bottom to top
+    const LEVELS = ['Fine', 'Rich', 'Very rich', 'Yacht', 'Two yachts'];
+
+    // ===== Small helpers =====
+    const $ = (id) => document.getElementById(id);
+    const random = (min, max) => min + Math.random() * (max - min);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;   // visitor asked for less movement
+
+    function makeBill() {
+      const bill = document.createElement('div');
+      bill.className = 'bill';
+      bill.innerHTML = '<svg width="100%" height="100%"><use href="#bill"/></svg>';
+      return bill;
+    }
+
+    // ===== Money floating around the question =====
+    const BILLS_IN_RAIN = 26;
+    for (let i = 0; i < BILLS_IN_RAIN; i++) {
+      const bill = makeBill();
+      const size = random(70, 190);                 // small bills look far away: darker and slower
+      const time = 2600 / size + random(4, 8);
+      bill.style.setProperty('--left', `${(i / BILLS_IN_RAIN) * 100 + random(-4, 2)}%`);
+      bill.style.setProperty('--size', `${size}px`);
+      bill.style.setProperty('--light', 0.12 + size / 480);
+      bill.style.setProperty('--time', `${time}s`);
+      bill.style.setProperty('--delay', `${-random(0, time)}s`);
+      bill.style.setProperty('--turn', `${random(-60, 60)}deg`);
+      bill.style.setProperty('--drift', `${random(-120, 120)}px`);
+      $('rain').append(bill);
+    }
+
+    // ===== Throwing money: bills fly out of one point and fall down =====
+    function throwMoney(x, y, howMany) {
+      if (calm) return;
+      for (let i = 0; i < howMany; i++) {
+        const bill = makeBill();
+        bill.style.left = `${x - 75}px`;
+        bill.style.top = `${y - 20}px`;
+        $('thrownBills').append(bill);
+
+        // up and to the side first, then down like real paper
+        const side = random(-1, 1) * Math.min(innerWidth * 0.55, 700);
+        const up = random(0.25, 0.8) * y;
+        const turn = random(-200, 200);
+        bill.animate([
+          { transform: 'perspective(700px) scale(.3)', easing: 'cubic-bezier(.1, .7, .3, 1)' },
+          { transform: `translate(${side * 0.8}px, ${-up}px) perspective(700px) rotateZ(${turn}deg) rotateX(${random(180, 500)}deg)`, offset: 0.3, easing: 'cubic-bezier(.5, 0, .8, .6)' },
+          { transform: `translate(${side}px, ${innerHeight}px) perspective(700px) rotateZ(${turn * 2}deg) rotateX(${random(900, 1400)}deg) rotateY(${turn}deg)` },
+        ], { duration: random(2600, 4200), fill: 'forwards' }).onfinish = () => bill.remove();
+      }
+    }
+
+    // ===== The big chart that breaks out of the page =====
+    const BREAK = 34;                               // how far from the top the glass cracks
+    let chartWidth = 0;
+
+    // [[x, y], [x, y]] -> "M x y L x y", the language of SVG lines
+    const toPath = (points) => 'M' + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L');
+
+    // cracks in the glass around a point
+    function cracksHTML(x, y, size) {
+      let html = '';
+      for (let i = 0; i < 13; i++) {
+        const angle = (i / 13) * Math.PI * 2 + random(-0.22, 0.22);
+        const length = size * random(0.45, 1);
+        const crack = [0.12, 0.4, 0.7, 1].map((part) => {
+          const bend = angle + random(-0.16, 0.16);
+          return [x + Math.cos(bend) * length * part, y + Math.sin(bend) * length * part];
+        });
+        html += `<path class="crack" d="${toPath(crack)}"/>`;
+      }
+      return html;
+    }
+
+    function drawChart(animate) {
+      const width = document.documentElement.clientWidth;
+      if (width === chartWidth) return;             // nothing changed
+      chartWidth = width;
+
+      const height = $('hero').offsetHeight;
+      const edge = (width - Math.min(width, 1080)) / 2 + 16;         // empty space next to the text
+      const exit = width - edge / 2;                                 // where the line leaves the page
+      const power = width < 700 ? 10 : width < 1200 ? 8 : 5;         // higher = flat for longer, then steeper
+
+      // a random line: almost flat at first, then straight through the roof
+      const points = Array.from({ length: 100 }, (_, i) => {
+        const part = i / 99;
+        const rise = Math.pow(part, power);
+        return [part * exit, height - 34 - rise * (height + 20) + random(-1, 1) * (6 + rise * 22)];
+      });
+      const breakPoint = points.findIndex(([, y]) => y < BREAK);
+      const [breakX] = points[breakPoint];
+
+      const levels = LEVELS.map((word, i) => {
+        const y = height - 34 - (i + 0.35) * (height - 60) / LEVELS.length;
+        return `<path stroke="rgba(255,255,255,.07)" d="M0 ${y}H${width}"/><text x="16" y="${y - 8}">${edge > 110 ? word : ''}</text>`;
+      }).join('');
+      const bars = Array.from({ length: Math.ceil(width / 14) }, (_, i) => {
+        const size = random(8, 34) + Math.pow(i * 14 / width, 3) * random(40, 120);
+        return `<rect x="${i * 14}" y="${height - size}" width="10" height="${size}" fill="rgba(48,209,88,.16)"/>`;
+      }).join('');
+      $('chart').innerHTML = `
+        <defs><linearGradient id="glow" x2="0" y2="1"><stop stop-color="#30d158" stop-opacity=".42"/><stop offset="1" stop-color="#30d158" stop-opacity="0"/></linearGradient></defs>
+        ${levels}${bars}
+        <path fill="url(#glow)" id="area"/>
+        <g id="cracks"></g>
+        <path class="big-line" id="line"/>
+        <circle id="dot" r="8" fill="#fff"/>`;
+
+      function show(count) {
+        const visible = points.slice(0, count);
+        const [x, y] = visible[visible.length - 1];
+        const areaEnd = y < BREAK ? width : x;      // after the break the green fills the rest of the page
+        $('line').setAttribute('d', toPath(visible));
+        $('area').setAttribute('d', `${toPath(visible)}L${areaEnd} ${y}V${height}H0Z`);
+        $('dot').setAttribute('cx', x);
+        $('dot').setAttribute('cy', y);
+      }
+      const crack = () => { $('cracks').innerHTML = cracksHTML(breakX, BREAK, Math.min(150, 34 + edge)); };
+
+      if (!animate) {
+        show(points.length);
+        crack();
+        return;
+      }
+
+      // draw it point by point; when it reaches the top: cracks, a shake and money
+      const start = performance.now();
+      let broken = false;
+      show(2);
+      requestAnimationFrame(function frame(now) {
+        if (width !== chartWidth) return;           // the window was resized: a new chart took over
+        const part = Math.min(Math.max((now - start - 500) / 2600, 0), 1);
+        const count = Math.max(2, Math.ceil(part * points.length));
+        show(count);
+        if (!broken && count > breakPoint) {
+          broken = true;
+          crack();
+          $('header').classList.add('hit');
+          if (scrollY < 100) throwMoney(breakX, BREAK, 16);
+        }
+        if (part < 1) requestAnimationFrame(frame);
+      });
+    }
+    drawChart(!calm);
+    addEventListener('resize', () => drawChart(false));
+
+    // ===== See More: fly down to the Sign In part, with money =====
+    $('more').addEventListener('click', () => {
+      const button = $('more').getBoundingClientRect();
+      throwMoney(button.left + button.width / 2, button.top, 18);
+
+      const start = performance.now();
+      const from = scrollY;
+      const box = $('last').getBoundingClientRect();
+      const to = from + box.top - Math.max((innerHeight - box.height) / 2, 0);   // the Sign In part ends up in the middle
+      const time = calm ? 1 : 2600;
+
+      // if the visitor scrolls during the trip, we let go
+      let stopped = false;
+      const stop = () => { stopped = true; };
+      addEventListener('wheel', stop, { once: true, passive: true });
+      addEventListener('touchstart', stop, { once: true, passive: true });
+
+      requestAnimationFrame(function frame(now) {
+        if (stopped) return;
+        const part = Math.min(Math.max((now - start) / time, 0), 1);
+        const smooth = part < 0.5 ? 8 * part ** 4 : 1 - Math.pow(-2 * part + 2, 4) / 2;   // slow, fast, slow
+        scrollTo({ top: from + (to - from) * smooth, behavior: 'instant' });
+        if (part < 1) {
+          requestAnimationFrame(frame);
+          return;
+        }
+        removeEventListener('wheel', stop);
+        removeEventListener('touchstart', stop);
+        $('last').classList.add('arrived');
+        $('lastButton').focus({ preventScroll: true });
+        throwMoney(innerWidth / 2, innerHeight * 0.6, 26);
+      });
+    });
+    $('last').addEventListener('animationend', () => $('last').classList.remove('arrived'));
+
+    // ===== Our clients =====
+    const PHOTO_TYPES = ['jpg', 'png', 'jpeg', 'webp'];
+
+    CLIENTS.forEach(({ name, photo, joke, balance }) => {
+      const item = document.createElement('li');
+      const initials = name.split(' ').map((word) => word[0]).join('');
+      item.innerHTML = `
+        <div class="portrait"><span aria-hidden="true">${initials}</span></div>
+        <div class="about">
+          <h3>${name}</h3>
+          <p class="muted">${joke}</p>
+          <p class="balance">Balance <b>${balance}</b></p>
+        </div>`;
+      $('clientList').append(item);
+
+      // look for clients/jeffrey.jpg, then .png, .jpeg and .webp, and show the first one that exists
+      const image = new Image();
+      let type = 0;
+      image.alt = name;
+      image.onload = () => item.firstElementChild.append(image);
+      image.onerror = () => {
+        type++;
+        if (type < PHOTO_TYPES.length) image.src = `clients/${photo}.${PHOTO_TYPES[type]}`;
+      };
+      image.src = `clients/${photo}.${PHOTO_TYPES[0]}`;
+    });
+
+    // ===== The bull and the bear =====
+    // The pictures are in the "fight" folder. The code only moves them.
+    const FLOOR = 614;                              // height of the floor in the drawing
+    const THIGH = 88, SHIN = 84, HOOF = 34;         // how long each part of the bull's leg is
+    const STEP = 92;                                // how far one step goes
+    const LEGS = [                                  // where each leg starts on the body, and when it steps
+      { id: 'farLeg',  x: 384, y: 434, start: .5 },
+      { id: 'nearLeg', x: 322, y: 434, start: 0 },
+    ];
+    const degrees = (angle) => angle * 180 / Math.PI;
+    const move = (part, transform) => part.setAttribute('transform', transform);
+
+    // draws the fight at one moment in time
+    function drawFight(seconds) {
+      const beat = seconds * Math.PI * 2 / .95;
+      const push = (1 - Math.cos(beat)) / 2;                           // 0 = getting ready, 1 = pushing hard
+      const walked = 78 * seconds - 7 * Math.sin(beat);
+      const forward = 14 * push + 16 * Math.sin(seconds * .8);
+
+      LEGS.forEach(({ id, x, y, start }) => {
+        const part = (walked / STEP * .62 + start) % 1;                // 0 to 1 is one whole step
+        const air = Math.max((part - .62) / .38, 0);                   // the end of the step is in the air
+        const footX = -34 + STEP * (air ? air * air * (3 - 2 * air) - .5 : .5 - part / .62);
+        const footY = FLOOR - HOOF - y - 30 * Math.sin(air * Math.PI);
+
+        // bend the knee so that the hoof arrives exactly at footX, footY
+        const reach = Math.min(Math.hypot(footX, footY), THIGH + SHIN - .5);
+        const knee = degrees(Math.acos((THIGH ** 2 + reach ** 2 - SHIN ** 2) / (2 * THIGH * reach)));
+        const ankle = degrees(Math.acos((SHIN ** 2 + reach ** 2 - THIGH ** 2) / (2 * SHIN * reach)));
+        const top = degrees(Math.atan2(footY, footX)) - 90 - knee;
+        const shin = $(id).lastElementChild;
+        move($(id), `translate(${x} ${y}) rotate(${top})`);
+        move(shin, `translate(0 ${THIGH}) rotate(${knee + ankle})`);
+        move(shin.lastElementChild, `translate(0 ${SHIN}) rotate(${-top - knee - ankle + 24 * Math.sin(air * Math.PI)})`);
+      });
+
+      const bull = `rotate(${-1 + 2.4 * push} 340 450)`;
+      const bear = `rotate(${4 + 2.6 * push} 930 614)`;
+      move($('pair'), `translate(${forward} 0)`);
+      move($('bullBack'), bull);
+      move($('bullFront'), bull);
+      move($('bullHead'), `rotate(${2 - 4 * push} 530 240)`);
+      move($('bullTail'), `rotate(${12 * Math.sin(beat / 2)} 236 440)`);
+      move($('bearBody'), bear);
+      move($('bearLeg'), `rotate(${1 + 4 * push} 890 612)`);         // the toes go up when it slides
+      move($('bearArm'), bear);
+      move($('bearHead'), `${bear} rotate(${-3 + 7 * push} 920 190)`);
+      move($('bearFarArm'), `rotate(${16 * Math.sin(beat)} 1000 260)`);
+      move($('sweat'), `translate(${26 * push} ${-14 * push})`);
+      $('sweat').setAttribute('opacity', push);
+
+      // the floor slides by, and the bear's feet leave a little dust
+      $('marks').setAttribute('stroke-dashoffset', walked - forward);
+      [...$('dust').children].forEach((puff, i) => {
+        const age = (seconds * .9 + i / 6) % 1;
+        puff.setAttribute('cx', (i % 2 ? 850 : 1040) + forward - 100 * age);
+        puff.setAttribute('cy', 606 - 22 * age);
+        puff.setAttribute('r', 6 + 20 * age);
+        puff.setAttribute('opacity', .5 * (1 - age));
+      });
+    }
+
+    let fightFrame;
+    function fight(now) {
+      drawFight(now / 1000);
+      fightFrame = requestAnimationFrame(fight);
+    }
+    drawFight(3.4);
+    if (!calm) new IntersectionObserver((news) => {                    // only moves while we can see it
+      cancelAnimationFrame(fightFrame);
+      if (news.at(-1).isIntersecting) fightFrame = requestAnimationFrame(fight);
+    }).observe($('fight'));
+
+    // ===== A normal day: light up what we are doing right now =====
+    const clock = new Date().toTimeString().slice(0, 5);             // for example "14:05"
+    const rows = [...$('dayList').children];
+    const now = rows.filter((row) => row.firstElementChild.textContent <= clock).pop() || rows[rows.length - 1];
+    now.classList.add('now');
+
+    $('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

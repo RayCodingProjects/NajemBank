@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#000000">
+  <title>NajemBank · Account</title>
+  <link rel="icon" href="bank_icon.png">
+  <link rel="apple-touch-icon" href="bank_icon.png">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --tile: #1c1c1e;
+      --tile-hover: #2a2a2d;
+      --line: rgba(255, 255, 255, .1);
+      --text: #f5f5f7;
+      --muted: #98989f;
+      --green: #30d158;
+      --blue: #5b93ff;
+      --width: 492px;                               /* width of the page content */
+
+      --ease: cubic-bezier(.22, 1, .36, 1);         /* same smooth ease-out as checkout.html */
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 17px;
+      line-height: 1.3;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+    .page {
+      max-width: var(--width);
+      margin: 0 auto;
+      padding: 28px 16px 56px;
+    }
+
+    .muted { color: var(--muted); font-size: 15px; }
+
+    [hidden] { display: none !important; }
+
+    /* white button, used on the login screen and in the details window */
+    .button {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--text);
+      color: #000;
+      font-weight: 600;
+      transition: background .2s, opacity .2s;
+    }
+    .button:hover { background: #fff; }
+    .button:disabled { opacity: .55; cursor: default; }
+
+    /* ---------- Login screen ---------- */
+    .login {
+      display: grid;
+      place-items: center;
+      min-height: 100svh;
+      padding: 32px 24px 64px;
+      background: radial-gradient(520px 420px at 50% 26%, rgba(62, 116, 255, .3), transparent 100%);
+      transition: opacity .35s var(--ease), transform .35s var(--ease);
+    }
+    .login.leaving { opacity: 0; transform: scale(.97); }
+    .login form { width: 100%; max-width: 340px; text-align: center; animation: rise .9s var(--ease) both; }
+    .login-star { display: block; width: 92px; margin: 0 auto 22px; border-radius: 12px; }
+    .login-star img { display: block; }
+    .login h1 { font-size: 32px; font-weight: 700; letter-spacing: -.02em; }
+    .login h1 + .muted { margin-top: 4px; font-size: 17px; }
+
+    .fields { display: grid; gap: 10px; margin-top: 34px; }
+    .fields input {
+      width: 100%;
+      padding: 16px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--tile);
+      color: var(--text);
+      font: inherit;
+    }
+    .fields input::placeholder { color: var(--muted); }
+    .fields input:focus-visible { outline-offset: -2px; }
+    .fields.wrong { animation: shake .45s; }
+
+    .login-error { min-height: 48px; padding: 12px 0; color: #ff6961; font-size: 15px; }
+
+    /* ---------- Website header with the logo ---------- */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      border-bottom: 1px solid var(--line);
+      background: rgba(0, 0, 0, .72);
+      backdrop-filter: blur(20px) saturate(1.6);
+    }
+    .header-inner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      max-width: var(--width);
+      height: 64px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-right: auto;
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -.01em;
+      text-decoration: none;
+    }
+    .logo img { width: 28px; height: 28px; }
+    .avatar {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(150deg, #5b93ff, #1d449f);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .sign-out {
+      flex: none;
+      padding: 7px 14px;
+      border-radius: 20px;
+      background: var(--tile);
+      font-size: 15px;
+      font-weight: 500;
+      transition: background .2s;
+    }
+    .sign-out:hover { background: var(--tile-hover); }
+
+    /* ---------- Greeting ---------- */
+    .greeting { margin-bottom: 22px; animation: rise .9s var(--ease) both; }
+    .greeting h1 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; outline: none; }
+    /* ---------- Bank card ---------- */
+    .card {
+      container-type: inline-size;                  /* lets the text scale with the card (cqw) */
+      position: relative;
+      overflow: hidden;
+      aspect-ratio: 1.586;                          /* real bank card proportions */
+      border-radius: 22px;
+      background:
+        radial-gradient(75% 118% at 73% 50%, rgba(116, 166, 255, .62) 0%, rgba(90, 140, 245, .3) 35%, rgba(70, 115, 225, .09) 68%, transparent 100%),
+        linear-gradient(150deg, #1d449f 0%, #0e2160 45%, #060d2b 100%);
+      box-shadow: 0 30px 70px -28px rgba(62, 116, 255, .6);
+      animation: rise .9s var(--ease) both;
+    }
+    .card::after {                                  /* thin light edge */
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), inset 0 1px 0 rgba(255, 255, 255, .28);
+    }
+    .card-star {
+      position: absolute;
+      top: 50%;
+      left: 73%;
+      height: 150%;
+      transform: translate(-50%, -50%);
+      opacity: .2;
+      mask-image: linear-gradient(115deg, #000 25%, rgba(0, 0, 0, .25) 75%);
+    }
+    .card-star.small { height: 58%; opacity: 1; mask-image: none; }
+
+    .card-bank,
+    .card-owner { position: absolute; left: 6cqw; }
+    .card-bank { top: 5.4cqw; font-size: 5cqw; font-weight: 600; letter-spacing: -.015em; }
+    .card-owner { bottom: 5.4cqw; font-size: 4cqw; font-weight: 500; line-height: 1.4; }
+    .card-number { letter-spacing: .04em; font-variant-numeric: tabular-nums; opacity: .8; }
+
+    /* ---------- Two tiles under the card ---------- */
+    .tiles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 20px;
+      animation: rise .9s var(--ease) .08s both;
+    }
+    .tile {
+      display: flex;
+      flex-direction: column;
+      min-height: 156px;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: var(--tile);
+    }
+    .tile h2 { font-size: 15px; font-weight: 600; white-space: nowrap; }
+    .big { margin-top: 2px; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
+    .tile .money-in { margin-top: auto; font-weight: 600; }
+
+    /* spending bars, one per day */
+    .bars {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      height: 66px;
+      margin: auto -4px 0;
+    }
+    .bar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      font-size: 11px;
+      line-height: 1;
+      color: var(--muted);
+      cursor: default;
+    }
+    .bar i {
+      width: 12px;
+      min-height: 3px;
+      border-radius: 4px 4px 0 0;
+      background: var(--blue);
+      transform-origin: bottom;
+      transition: opacity .25s var(--ease);
+      animation: grow .9s var(--ease) .35s both;
+    }
+    .bar i.empty { background: var(--line); }
+    .bar.today { color: var(--text); font-weight: 600; }
+    .bars:hover .bar:not(:hover) i { opacity: .35; }
+
+    /* ---------- Transactions ---------- */
+    .list-title {
+      margin: 32px 0 12px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -.015em;
+    }
+    .transactions { animation: rise .9s var(--ease) .16s both; }
+    .account-info { animation: rise .9s var(--ease) .24s both; }
+    .list {
+      list-style: none;
+      overflow: hidden;
+      border-radius: 18px;
+      background: var(--tile);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 44px 1fr auto 8px;
+      align-items: center;
+      column-gap: 12px;
+      width: 100%;
+      padding: 0 16px 0 14px;
+      text-align: left;
+      transition: background .2s;
+    }
+    .row:hover { background: var(--tile-hover); }
+    .row:focus-visible { outline-offset: -2px; border-radius: 18px; }
+    .row-text, .row-amount, .row-arrow {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      height: 68px;
+    }
+    .row-text { min-width: 0; }
+    .row-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-name { font-weight: 600; }
+    .row-amount { text-align: right; font-variant-numeric: tabular-nums; }
+    .row-arrow { color: #5a5a5f; }
+    .row-arrow svg { width: 8px; }
+    /* divider that starts after the icon, like on iPhone */
+    li + li .row { background-image: linear-gradient(var(--line), var(--line)); background-size: calc(100% - 70px) 1px; background-position: right top; background-repeat: no-repeat; }
+
+    .plus { color: var(--green); }
+
+    /* gray list of facts: account details and the details window */
+    .facts { padding: 0 16px; border-radius: 18px; background: var(--tile); }
+    .facts div { display: flex; justify-content: space-between; gap: 16px; padding: 13px 0; }
+    .facts div + div { border-top: 1px solid var(--line); }
+    .facts dt { color: #a5a5ac; }
+    .facts dd { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .icon {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: var(--color);
+      background-image: linear-gradient(rgba(255, 255, 255, .16), rgba(0, 0, 0, .1));
+    }
+    .icon svg {
+      width: 23px;
+      height: 23px;
+      fill: none;
+      stroke: #fff;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .icon img { width: 26px; }
+
+    /* ---------- Details window ---------- */
+    dialog {
+      width: min(400px, calc(100% - 32px));
+      margin: auto;
+      border: 0;
+      border-radius: 26px;
+      background: var(--tile);
+      color: var(--text);
+      box-shadow: 0 40px 100px rgba(0, 0, 0, .6);
+      opacity: 0;
+      transform: translateY(24px) scale(.96);
+      transition: opacity .3s var(--ease), transform .5s var(--ease), display .3s allow-discrete, overlay .3s allow-discrete;
+    }
+    dialog::backdrop {
+      background: rgba(0, 0, 0, .55);
+      backdrop-filter: blur(14px);
+      opacity: 0;
+      transition: opacity .3s, display .3s allow-discrete, overlay .3s allow-discrete;
+    }
+    dialog[open], dialog[open]::backdrop { opacity: 1; transform: none; }
+    @starting-style {
+      dialog[open] { opacity: 0; transform: translateY(24px) scale(.96); }
+      dialog[open]::backdrop { opacity: 0; }
+    }
+
+    .details { padding: 32px 20px 20px; text-align: center; }
+    .details .icon { width: 60px; height: 60px; margin: 0 auto 16px; border-radius: 15px; }
+    .details .icon svg { width: 31px; height: 31px; }
+    .details .icon img { width: 36px; }
+    .details-amount { font-size: 44px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+    .details h2 { margin-top: 6px; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+    .details .facts { margin: 24px 0 16px; border-radius: 14px; background: #2c2c2e; }
+
+    /* ---------- Footer ---------- */
+    .footer { border-top: 1px solid var(--line); }
+    .footer p {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: var(--width);
+      margin: 0 auto;
+      padding: 22px 16px 32px;
+    }
+    .footer img { width: 18px; height: 18px; opacity: .6; }
+
+    /* ---------- Computer screens: card on the left, transactions on the right ---------- */
+    @media (min-width: 1000px) {
+      :root { --width: 1080px; }
+      .page { padding-top: 36px; }
+      .columns {
+        display: grid;
+        grid-template: "card transactions" auto "tiles transactions" auto "info transactions" 1fr / 460px 1fr;
+        column-gap: 36px;
+      }
+      .card { grid-area: card; }
+      .tiles { grid-area: tiles; }
+      .account-info { grid-area: info; }
+      .transactions { grid-area: transactions; }
+      .transactions .list-title { margin-top: 0; }
+    }
+
+    /* ---------- Animations ---------- */
+    @keyframes rise { from { opacity: 0; transform: translateY(28px); } }
+    @keyframes grow { from { transform: scaleY(0); } }
+    @keyframes shake {
+      20%, 60% { transform: translateX(-9px); }
+      40%, 80% { transform: translateX(9px); }
+    }
+
+    @media (max-width: 380px) {
+      .avatar { display: none; }
+      .greeting h1 { font-size: 26px; }
+      .big { font-size: 24px; }
+      .tile { padding: 14px 13px; }
+      .tile h2 { font-size: 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Login screen -->
+  <main class="login" id="login">
+    <form id="loginForm">
+      <a class="login-star" href="index.html"><img src="bank_logo.png" alt="NajemBank home page" width="92"></a>
+      <h1>NajemBank</h1>
+      <p class="muted">Sign in to your account</p>
+      <div class="fields" id="fields">
+        <input id="username" type="text" placeholder="Username" aria-label="Username" autocomplete="off" spellcheck="false" required autofocus>
+        <input id="password" type="password" placeholder="Password" aria-label="Password" autocomplete="off" required>
+      </div>
+      <p class="login-error" id="loginError" role="alert"></p>
+      <button class="button" id="loginButton">Sign In</button>
+    </form>
+  </main>
+
+  <!-- 2. Account page (hidden until you sign in) -->
+  <div id="account" hidden>
+    <header class="header">
+      <div class="header-inner">
+        <a class="logo" href="#"><img src="bank_logo.png" alt="">NajemBank</a>
+        <span class="avatar" id="avatar" aria-hidden="true"></span>
+        <button class="sign-out" id="signOut">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <div class="greeting">
+        <h1 id="greeting" tabindex="-1"></h1>
+        <p class="muted" id="today"></p>
+      </div>
+
+      <div class="columns">
+        <section class="card" aria-label="Your NajemBank card">
+          <img class="card-star" src="bank_logo.png" alt="">
+          <img class="card-star small" src="bank_logo.png" alt="">
+          <p class="card-bank">NajemBank</p>
+          <div class="card-owner">
+            <p class="card-number" id="cardNumber"></p>
+            <p id="cardName"></p>
+          </div>
+        </section>
+
+        <section class="tiles">
+          <div class="tile">
+            <h2>Balance</h2>
+            <p class="big" id="balance"></p>
+            <p class="money-in plus" id="moneyIn"></p>
+            <p class="muted">received this week</p>
+          </div>
+          <div class="tile">
+            <h2 id="spentTitle"></h2>
+            <p class="big" id="spent"></p>
+            <div class="bars" id="bars"></div>
+          </div>
+        </section>
+
+        <section class="transactions">
+          <h2 class="list-title">Latest Transactions</h2>
+          <ul class="list" id="list"></ul>
+        </section>
+
+        <section class="account-info">
+          <h2 class="list-title">Account Details</h2>
+          <dl class="facts" id="accountFacts"></dl>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <p class="muted"><img src="bank_logo.png" alt=""><span>© <span id="year"></span> NajemBank</span></p>
+    </footer>
+  </div>
+  <!-- 3. Details of one transaction -->
+  <dialog id="dialog" aria-labelledby="detailsName">
+    <div class="details" id="details"></div>
+  </dialog>
+
+  <script>
+    // ===== Settings: change these to make the account your own =====
+    const USER = { firstName: 'Ray', lastName: 'Haber', password: '12345' };
+    const FULL_NAME = `${USER.firstName} ${USER.lastName}`;   // this is also the username
+
+    const CARD_NUMBER = '•••• 4821';
+    const ACCOUNT_NUMBER = '•••• 7306';
+    const STARTING_BALANCE = 2604.18;               // money in the account before the list below
+
+    // Negative amount = purchase, positive amount = money coming in. Newest first.
+    // The dates count back from today, so the page always looks up to date.
+    const TRANSACTIONS = [
+      { name: 'Starbucks',          type: 'coffee',    amount: -6.45,   date: minutesAgo(14), pending: true },
+      { name: 'Uber',               type: 'transport', amount: -14.80,  date: daysAgo(1, 22, 40) },
+      { name: 'Whole Foods Market', type: 'groceries', amount: -48.20,  date: daysAgo(1, 18, 12) },
+      { name: 'Spotify',            type: 'music',     amount: -11.99,  date: daysAgo(2, 9, 0) },
+      { name: 'Nike',               type: 'shopping',  amount: -89.99,  date: daysAgo(3, 16, 25) },
+      { name: 'Chipotle',           type: 'food',      amount: -13.75,  date: daysAgo(4, 12, 48) },
+      { name: 'Salary',             type: 'deposit',   amount: 1250.00, date: daysAgo(5, 8, 0), from: 'Employer' },
+      { name: 'Shell',              type: 'gas',       amount: -38.60,  date: daysAgo(5, 7, 35) },
+      { name: 'CVS Pharmacy',       type: 'health',    amount: -17.32,  date: daysAgo(6, 17, 5) },
+      { name: 'Amazon',             type: 'shopping',  amount: -32.49,  date: daysAgo(8, 20, 18) },
+    ];
+
+    // The payment that Ctrl + Alt + T shows
+    const LAST_PAYMENT = { name: 'Unknown Person', type: 'transfer', amount: -1.00 };
+
+    // Each type has a label, a color and a small drawing
+    const TYPES = {
+      coffee:    { label: 'Coffee',         color: '#c7763a', icon: '<path d="M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4ZM7 2v2M10 2v2M13 2v2"/>' },
+      food:      { label: 'Restaurants',    color: '#ff8a1f', icon: '<path d="M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3Zm0 0v7"/>' },
+      groceries: { label: 'Groceries',      color: '#2fb457', icon: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 7H5.1"/>' },
+      shopping:  { label: 'Shopping',       color: '#e6a700', icon: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0"/>' },
+      transport: { label: 'Transport',      color: '#2f7df6', icon: '<path d="M5 17H3v-5l2-5a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 5v5h-2M9 17h6M3 12h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>' },
+      gas:       { label: 'Gas',            color: '#e5484d', icon: '<path d="M3 22h12M4 9h10M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L18 5"/>' },
+      music:     { label: 'Entertainment',  color: '#f23d6d', icon: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' },
+      health:    { label: 'Health',         color: '#14a8a0', icon: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>' },
+      transfer:  { label: 'Transfer',       color: '#6b6b72', icon: '<circle cx="12" cy="8" r="4.5"/><path d="M3.5 21a8.5 8.5 0 0 1 17 0"/>' },
+      deposit:   { label: 'Deposit',        color: '#1b3f98', logo: true },
+    };
+
+    // ===== Small helpers =====
+    const $ = (id) => document.getElementById(id);
+
+    function minutesAgo(minutes) {
+      return new Date(Date.now() - minutes * 60000);
+    }
+
+    function daysAgo(days, hour, minute) {
+      const date = new Date();
+      date.setDate(date.getDate() - days);
+      date.setHours(hour, minute, 0, 0);
+      return date;
+    }
+
+    // How many calendar days ago a date was (0 = today, 1 = yesterday)
+    function dayDifference(date) {
+      const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      return Math.round((midnight(new Date()) - midnight(date)) / 86400000);
+    }
+
+    // 1234.5 -> "$1,234.50"
+    function money(amount) {
+      return Math.abs(amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    }
+
+    // Money going out shows as "−$6.45", money coming in as "+$1,250.00" in green
+    function amountHTML(t) {
+      return t.amount > 0 ? `<span class="plus">+${money(t.amount)}</span>` : `<span>−${money(t.amount)}</span>`;
+    }
+
+    // Adds up a list of transactions
+    function sum(transactions) {
+      return transactions.reduce((total, t) => total + t.amount, 0);
+    }
+
+    // [['Status', 'Completed'], ...] -> rows of a gray list
+    function factsHTML(facts) {
+      return facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+    }
+
+    // "Just now", "14 min ago", "Yesterday", "Monday" or "12/14/26"
+    function shortDate(date) {
+      const minutes = Math.round((Date.now() - date) / 60000);
+      const days = dayDifference(date);
+      if (minutes < 1) return 'Just now';
+      if (minutes < 60) return `${minutes} min ago`;
+      if (days === 0) return 'Today';
+      if (days === 1) return 'Yesterday';
+      if (days < 7) return date.toLocaleDateString('en-US', { weekday: 'long' });
+      return date.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' });
+    }
+
+    function iconHTML(type) {
+      const { color, icon, logo } = TYPES[type];
+      const drawing = logo ? '<img src="bank_logo.png" alt="">' : `<svg viewBox="0 0 24 24">${icon}</svg>`;
+      return `<span class="icon" style="--color: ${color}" aria-hidden="true">${drawing}</span>`;
+    }
+
+    // ===== Login =====
+    $('loginForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const nameIsRight = $('username').value.trim().toLowerCase() === FULL_NAME.toLowerCase();
+      const passwordIsRight = $('password').value === USER.password;
+
+      if (!nameIsRight || !passwordIsRight) {
+        $('loginError').textContent = 'Wrong username or password. Try again.';
+        $('fields').classList.add('wrong');
+        $('password').value = '';
+        $('password').focus();
+        return;
+      }
+
+      // short wait, like a real bank checking your password
+      $('loginError').textContent = '';
+      $('loginButton').textContent = 'Signing in…';
+      $('loginButton').disabled = true;
+      setTimeout(() => $('login').classList.add('leaving'), 900);
+      setTimeout(openAccount, 1200);
+    });
+    $('fields').addEventListener('animationend', () => $('fields').classList.remove('wrong'));
+
+    function openAccount() {
+      showAccount();
+      $('login').hidden = true;
+      $('account').hidden = false;
+      scrollTo(0, 0);
+      $('greeting').focus();
+    }
+
+    $('signOut').addEventListener('click', () => {
+      $('loginForm').reset();
+      $('loginButton').textContent = 'Sign In';
+      $('loginButton').disabled = false;
+      $('login').classList.remove('leaving');
+      $('login').hidden = false;
+      $('account').hidden = true;
+      $('username').focus();
+    });
+
+    // ===== Account page: fills in everything, again each time something changes =====
+    function showAccount() {
+      const now = new Date();
+      const hour = now.getHours();
+      const partOfDay = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+      const thisWeek = TRANSACTIONS.filter((t) => dayDifference(t.date) < 7);
+
+      $('greeting').textContent = `Good ${partOfDay}, ${USER.firstName}`;
+      $('today').textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+      $('year').textContent = now.getFullYear();
+      $('avatar').textContent = USER.firstName[0] + USER.lastName[0];
+      $('cardNumber').textContent = CARD_NUMBER;
+      $('cardName').textContent = FULL_NAME;
+      $('balance').textContent = money(STARTING_BALANCE + sum(TRANSACTIONS));
+      $('moneyIn').textContent = '+' + money(sum(thisWeek.filter((t) => t.amount > 0)));
+      $('accountFacts').innerHTML = factsHTML([
+        ['Account holder', FULL_NAME],
+        ['Account type', 'Checking'],
+        ['Account number', ACCOUNT_NUMBER],
+        ['Currency', 'US Dollar'],
+      ]);
+
+      showWeek(thisWeek.filter((t) => t.amount < 0));
+      showTransactions();
+    }
+
+    // ===== Spending of the last 7 days =====
+    function showWeek(purchases) {
+      const week = [6, 5, 4, 3, 2, 1, 0].map((days) => ({
+        name: daysAgo(days, 12, 0).toLocaleDateString('en-US', { weekday: 'long' }),
+        total: -sum(purchases.filter((t) => dayDifference(t.date) === days)),
+      }));
+      const highest = Math.max(...week.map((day) => day.total), 1);
+
+      function showSpent(title, total) {
+        $('spentTitle').textContent = title;
+        $('spent').textContent = money(total);
+      }
+      const showWholeWeek = () => showSpent('Weekly Spending', sum(purchases));
+      showWholeWeek();
+
+      $('bars').innerHTML = '';
+      week.forEach((day, index) => {
+        const bar = document.createElement('div');
+        bar.className = index === 6 ? 'bar today' : 'bar';
+        bar.setAttribute('role', 'img');
+        bar.setAttribute('aria-label', `${day.name}: ${money(day.total)}`);
+        bar.innerHTML = `<i class="${day.total ? '' : 'empty'}" style="height: ${(day.total / highest) * 46}px"></i>${day.name[0]}`;
+
+        // point at a bar to see that day's spending
+        bar.addEventListener('pointerenter', () => showSpent(day.name, day.total));
+        bar.addEventListener('pointerleave', showWholeWeek);
+        $('bars').append(bar);
+      });
+    }
+
+    // ===== Transaction list =====
+    function showTransactions() {
+      $('list').innerHTML = '';
+      TRANSACTIONS.forEach((t) => {
+        const item = document.createElement('li');
+        item.innerHTML = `
+          <button class="row">
+            ${iconHTML(t.type)}
+            <span class="row-text">
+              <span class="row-name">${t.name}</span>
+              <span class="muted">${t.pending ? 'Pending' : TYPES[t.type].label}</span>
+            </span>
+            <span class="row-amount">
+              ${amountHTML(t)}
+              <span class="muted">${shortDate(t.date)}</span>
+            </span>
+            <span class="row-arrow"><svg viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg></span>
+          </button>`;
+        item.firstElementChild.addEventListener('click', () => openDetails(t));
+        $('list').append(item);
+      });
+    }
+
+    // ===== Details window (opens when you click a transaction) =====
+    function openDetails(t) {
+      const day = t.date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+      const time = t.date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+      // the balance right after this transaction = start + this one + all older ones
+      const upToThisOne = TRANSACTIONS.slice(TRANSACTIONS.indexOf(t));
+      const balanceAfter = STARTING_BALANCE + sum(upToThisOne);
+
+      $('details').innerHTML = `
+        ${iconHTML(t.type)}
+        <p class="details-amount">${amountHTML(t)}</p>
+        <h2 id="detailsName">${t.name}</h2>
+        <p class="muted">${day} at ${time}</p>
+        <dl class="facts">${factsHTML([
+          ['From', t.amount > 0 ? t.from : FULL_NAME],
+          ['To', t.amount > 0 ? FULL_NAME : t.name],
+          ['Category', TYPES[t.type].label],
+          ['Status', t.pending ? 'Pending' : 'Completed'],
+          ['Balance after', money(balanceAfter)],
+        ])}</dl>
+        <button class="button" id="done">Done</button>`;
+      $('done').addEventListener('click', () => $('dialog').close());
+      if (!$('dialog').open) $('dialog').showModal();
+    }
+
+    // clicking outside the window closes it too
+    $('dialog').addEventListener('click', (event) => {
+      if (event.target === $('dialog')) $('dialog').close();
+    });
+
+    // ===== Ctrl + Alt + T: show the last payment ($1.00 to an unknown person) =====
+    document.addEventListener('keydown', (event) => {
+      if (!event.ctrlKey || !event.altKey || event.code !== 'KeyT') return;
+      if ($('account').hidden) return;              // only works after signing in
+      event.preventDefault();
+
+      // the first time, the payment is made: it joins the list and the balance goes down
+      if (!TRANSACTIONS.includes(LAST_PAYMENT)) {
+        LAST_PAYMENT.date = new Date();
+        TRANSACTIONS.unshift(LAST_PAYMENT);
+        showAccount();
+      }
+      openDetails(LAST_PAYMENT);
+    });
+  </script>
+</body>
+</html>

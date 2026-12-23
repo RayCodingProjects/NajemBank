@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HabNet, our own payment system. A payment travels as a key that nobody can read.">
+  <meta name="theme-color" content="#000000">
+  <title>NajemBank · HabNet</title>
+  <link rel="icon" href="bank_icon.png">
+  <link rel="apple-touch-icon" href="bank_icon.png">
+  <style>
+    /* same colors as account.html */
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --tile: #131316;
+      --line: rgba(255, 255, 255, .14);
+      --text: #f5f5f7;
+      --muted: #a1a1a8;
+      --green: #30d158;
+      --blue: #5b93ff;
+      --width: 1080px;
+      --ease: cubic-bezier(.22, 1, .36, 1);
+      --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      overflow-x: clip;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 17px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--blue); }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+    .inner { max-width: var(--width); margin: 0 auto; padding: 0 16px; }
+    .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+    /* ---------- Logo ---------- */
+    .header .inner { display: flex; align-items: center; height: 76px; }
+    .logo { display: inline-flex; align-items: center; gap: 9px; border-radius: 8px; color: var(--text); font-size: 19px; font-weight: 600; letter-spacing: -.01em; text-decoration: none; }
+    .logo img { width: 28px; height: 28px; }
+
+    /* ---------- Title and the button ---------- */
+    .title { padding-top: 14px; text-align: center; }
+    h1 { font-size: clamp(44px, 7vw, 68px); font-weight: 700; letter-spacing: -.04em; line-height: 1.06; }
+    .title p { margin-top: 10px; color: var(--muted); font-size: 19px; text-wrap: balance; }
+    .button { position: sticky; top: 14px; z-index: 4; display: block; width: 250px; margin: 20px auto 0; padding: 13px 20px; border: 0; border-radius: 14px; background: var(--text); color: #000; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 8px 30px rgba(0, 0, 0, .7); transition: background .2s; }
+    .button:hover { background: #fff; }
+    .button.busy { background: #a1a1a8; cursor: default; }
+
+    /* ---------- The path: three stops, and a line that the script draws between them ---------- */
+    .path { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 244px auto auto auto; column-gap: 56px; margin-top: 8px; }
+    .line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; pointer-events: none; }
+    .line .road { stroke: #1f1f23; stroke-width: 16; }
+    .line .lit { stroke: #3e74ff; stroke-width: 16; filter: drop-shadow(0 0 14px rgba(62, 116, 255, .75)); }
+    .line circle { fill: #fff; filter: drop-shadow(0 0 10px #a9c4ff); }
+
+    /* the label that travels with the light */
+    .label { position: absolute; top: 0; left: 0; z-index: 2; padding: 6px 14px; border-radius: 20px; background: var(--text); color: #000; font-size: 14px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .25s; }
+    .label.on { opacity: 1; }
+
+    .stop { position: relative; display: grid; grid-row: 1 / 5; grid-template-rows: subgrid; text-align: center; }
+    .art { display: grid; place-items: center; place-self: center; filter: brightness(.45) saturate(.5) drop-shadow(0 0 0 transparent); transition: filter .7s, transform .9s var(--ease); }
+    .art svg { display: block; }
+    .stop.reached .art { filter: brightness(1) saturate(1) drop-shadow(0 0 0 transparent); }
+    .stop.now .art { transform: scale(1.05); filter: brightness(1) saturate(1) drop-shadow(0 10px 36px rgba(62, 116, 255, .75)); }
+    .stop h2 { font-size: 26px; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; }
+    .stop h2 + p { margin-top: 8px; color: var(--muted); transition: color .7s; }
+    .stop.reached h2 + p { color: var(--text); }
+
+    /* the client's card: same look as on account.html */
+    .card { position: relative; overflow: hidden; width: 186px; aspect-ratio: 1.586; border-radius: 13px; background: radial-gradient(75% 118% at 73% 50%, rgba(116, 166, 255, .62) 0%, rgba(90, 140, 245, .3) 35%, rgba(70, 115, 225, .09) 68%, transparent 100%), linear-gradient(150deg, #1d449f 0%, #0e2160 45%, #060d2b 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); transform: rotate(-7deg); }
+    .card img { position: absolute; top: 50%; left: 73%; height: 58%; transform: translate(-50%, -50%); }
+    .server { width: 150px; }
+    .server text { fill: #fff; font-size: 17px; font-weight: 600; text-anchor: middle; }
+    .shop { width: 176px; }
+
+    /* small lights on the server blink while it works */
+    .server circle { fill: #7fb0ff; opacity: .45; }
+    .now .server circle { opacity: 1; animation: blink 1.1s steps(2, jump-none) infinite; }
+    .now .server circle:nth-of-type(3n) { animation-delay: -.4s; }
+    .now .server circle:nth-of-type(3n + 1) { animation-delay: -.8s; }
+    @keyframes blink { from { opacity: .25; } to { opacity: 1; } }
+
+    /* ---------- What each stop has ---------- */
+    .data { margin-top: 20px; }
+    .data > div { padding: 12px 0; border-top: 1px solid var(--line); }
+    dt { font-size: 15px; font-weight: 600; }
+    .value { margin-top: 2px; color: #77777e; font-family: var(--mono); font-size: 14px; text-wrap: balance; overflow-wrap: anywhere; transition: color .7s; }
+    .value.ready { color: var(--text); }
+    .value.check { color: var(--green); font-weight: 600; }
+    .value.check::before { content: "✓ "; }
+
+    /* ---------- algorithm.py: text on the left, code on the right ---------- */
+    .chapter { margin-top: 112px; scroll-margin-top: 32px; }
+    .chapter > h2 { font-size: clamp(32px, 5vw, 48px); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+    .chapter > h2 + p { max-width: 40em; margin-top: 12px; color: var(--muted); font-size: 19px; }
+    .part { display: grid; grid-template-columns: 335px minmax(0, 1fr); gap: 18px 48px; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--line); }
+    h3 { font-size: 21px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; }
+    h3 + p { margin-top: 6px; color: var(--muted); }
+    .part p + p { margin-top: 10px; color: var(--muted); }
+    .part strong { color: var(--text); font-weight: 600; }
+    pre { overflow-x: auto; padding: 16px; border-radius: 14px; background: var(--tile); font-family: var(--mono); font-size: 13px; line-height: 1.6; }
+    pre i { color: #8fb3a0; font-style: normal; }    /* comments in the code */
+
+    /* one letter, bit by bit */
+    .letter { margin-top: 20px; border-collapse: collapse; }
+    .letter caption { margin-bottom: 6px; font-size: 15px; font-weight: 600; text-align: left; }
+    .letter td { padding: 5px 28px 5px 0; }
+    .letter td + td { font-family: var(--mono); font-size: 15px; }
+    .letter tr + tr td { border-top: 1px solid var(--line); }
+
+    .answers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px 48px; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--line); }
+
+    /* ---------- Footer: same as on index.html ---------- */
+    .footer { margin-top: 120px; padding: 64px 0 36px; background: #161618; font-size: 14px; line-height: 1.4; }
+    .footer .logo { font-size: 24px; }
+    .footer .logo img { width: 36px; height: 36px; }
+    .footer-links { display: grid; grid-template-columns: repeat(5, 1fr); gap: 40px 24px; margin: 44px 0 60px; }
+    .footer h3 { margin-bottom: 12px; font-size: 16px; letter-spacing: 0; }
+    .footer ul { list-style: none; }
+    .footer li a { display: inline-block; padding: 6px 0; }
+    .footer a:not(.logo) { color: #b4b4bb; text-decoration: none; }
+    .footer a:not(.logo):hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+    .small-print { padding: 24px max(0px, 100% - 62em) 24px 0; border-top: 1px solid var(--line); color: var(--muted); transition: color .3s; }
+    .small-print:target { color: #fff; }            /* lights up after a click on Privacy or Terms of use */
+    .footer-bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; color: #b4b4bb; }
+    .language { display: flex; align-items: center; gap: 9px; margin-right: auto; }
+    .language svg { width: 24px; height: 16px; border-radius: 2px; }
+
+    /* ---------- Phones and tablets: the path goes down ---------- */
+    @media (max-width: 1040px) { .footer-links { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 860px) {
+      .path { display: block; margin-top: 44px; }
+      .stop { scroll-margin-top: 92px; grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: none; column-gap: 22px; text-align: left; }
+      .stop + .stop { margin-top: 56px; }
+      .stop > :not(.art) { grid-column: 2; }
+      .art { grid-row: 1 / 4; align-self: start; }
+      .card { width: 88px; border-radius: 7px; }
+      .server { width: 78px; }
+      .shop { width: 86px; }
+      .chapter { margin-top: 88px; }
+      .part, .answers { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 700px) {
+      .footer-links { grid-template-columns: 1fr 1fr; }
+      .language { width: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body id="top">
+
+  <header class="header">
+    <div class="inner"><a class="logo" href="index.html"><img src="bank_logo.png" alt="">NajemBank</a></div>
+  </header>
+
+  <main class="inner">
+    <div class="title">
+      <h1>HabNet</h1>
+      <p>Our own payment system. A payment travels as a key that nobody can read.</p>
+    </div>
+
+    <!-- 1. The path. The button stays in view while you scroll through it -->
+    <div>
+    <button class="button" id="button">Create the Key</button>
+    <p class="hidden-text" id="status" role="status"></p>
+    <div class="path" id="path">
+      <svg class="line" aria-hidden="true">
+        <path class="road" id="road"/>
+        <path class="lit" id="lit"/>
+        <circle id="light" r="10"/>
+      </svg>
+      <span class="label" id="label" aria-hidden="true"></span>
+
+      <section class="stop">
+        <div class="art"><div class="card"><img src="bank_logo.png" alt=""></div></div>
+        <h2>The client</h2>
+        <p>Ray wants to pay $1.00. The algorithm turns the payment into a key that nobody can read.</p>
+        <dl class="data">
+          <div><dt>Payment</dt><dd class="value" id="payment"></dd></div>
+          <div><dt>Key for the bank</dt><dd class="value" id="clientKey"></dd></div>
+          <div><dt>Ray's account</dt><dd class="value" id="clientMoney"></dd></div>
+        </dl>
+      </section>
+
+      <section class="stop">
+        <div class="art">
+          <svg class="server" viewBox="0 0 150 218" aria-hidden="true">
+            <defs><linearGradient id="blue" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#3767d6"/><stop offset=".5" stop-color="#183687"/><stop offset="1" stop-color="#0b1a4c"/></linearGradient></defs>
+            <rect x="1" y="1" width="148" height="216" rx="20" fill="url(#blue)" stroke="#5d7cc9"/>
+            <g id="units"></g>
+          </svg>
+        </div>
+        <h2>The bank server</h2>
+        <p>The server opens the key and checks it. Then it sends the store a new key with only the amount inside.</p>
+        <dl class="data">
+          <div><dt>Inside the key</dt><dd class="value" id="opened"></dd></div>
+          <div><dt>Check</dt><dd class="value" id="bankCheck"></dd></div>
+          <div><dt>Key for the store</dt><dd class="value" id="storeKey"></dd></div>
+        </dl>
+      </section>
+
+      <section class="stop">
+        <div class="art">
+          <svg class="shop" viewBox="0 0 176 150" aria-hidden="true">
+            <path d="M20 52h136v86a10 10 0 0 1-10 10H30a10 10 0 0 1-10-10Z" fill="url(#blue)" stroke="#5d7cc9"/>
+            <rect x="34" y="82" width="58" height="42" rx="6" fill="#d8e5ff"/>
+            <path d="M108 148V90a8 8 0 0 1 8-8h18a8 8 0 0 1 8 8v58Z" fill="#071238"/>
+            <circle cx="134" cy="117" r="3" fill="#d8e5ff"/>
+            <g id="awning"></g>
+          </svg>
+        </div>
+        <h2>The store</h2>
+        <p>The store's own algorithm opens the key and adds $1.00 to the store's account. It never sees Ray's name or card number.</p>
+        <dl class="data">
+          <div><dt>Inside the key</dt><dd class="value" id="amount"></dd></div>
+          <div><dt>Store's account</dt><dd class="value" id="storeMoney"></dd></div>
+        </dl>
+      </section>
+    </div>
+    </div>
+
+    <!-- 2. The code. It is the same text as in the file algorithm.py -->
+    <section class="chapter" id="algorithm">
+      <h2>algorithm.py</h2>
+      <p>The client, the bank server and the store all use this small program. It has only three functions: mix, lock and unlock.</p>
+
+      <div class="part">
+        <div>
+          <h3>1. Mix</h3>
+          <p>The program makes hidden bytes from a secret and mixes them with the text. The sign <strong>^</strong> compares two bits: equal bits give 0, different bits give 1.</p>
+          <p>If you mix a second time with the same secret, the text comes back.</p>
+        </div>
+        <div>
+          <pre tabindex="0"><i># algorithm.py</i>
+<i># HabNet: a payment travels as a key that nobody can read.</i>
+
+import hashlib
+import secrets
+
+
+<i># 1. MIX</i>
+<i># Mixes a text with a secret. Mix it a second time, and the text comes back.</i>
+
+def mix(text, secret):
+    hidden = hashlib.shake_256(secret).digest(len(text))
+    return bytes(a ^ b for a, b in zip(text, hidden))</pre>
+          <table class="letter">
+            <caption>The first letter of this payment</caption>
+            <tbody id="letter"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="part">
+        <div>
+          <h3>2. Lock and unlock</h3>
+          <p><strong>lock</strong> turns a text into a key. It adds a new random number each time, so two keys never look the same.</p>
+          <p><strong>unlock</strong> opens the key with the same secret.</p>
+        </div>
+        <pre tabindex="0"><i># 2. LOCK AND UNLOCK</i>
+<i># lock turns a text into a key. unlock turns the key back into the text.</i>
+
+def lock(text, secret):
+    number = secrets.token_bytes(8)          <i># a new random number for every key</i>
+    return (number + mix(text.encode(), secret + number)).hex()
+
+
+def unlock(key, secret):
+    key = bytes.fromhex(key)
+    number, locked_text = key[:8], key[8:]
+    return mix(locked_text, secret + number).decode()</pre>
+      </div>
+
+      <div class="part">
+        <div>
+          <h3>3. One payment</h3>
+          <p>These are the three stops of the path: the client locks, the bank server checks, and the store opens.</p>
+          <p>To try it, open a terminal in the project folder and type <strong>python algorithm.py</strong>.</p>
+        </div>
+        <pre tabindex="0"><i># 3. ONE PAYMENT</i>
+
+ray_secret = secrets.token_bytes(32)         <i># only Ray's card and the bank have it</i>
+store_secret = secrets.token_bytes(32)       <i># only the store and the bank have it</i>
+ray_money = 3580.59
+store_money = 1250.00
+
+<i># The client: Ray's card locks the payment</i>
+key = lock("Ray Haber, 9909 8361 1212 4821, 1.00", ray_secret)
+print("Key for the bank: ", key)
+
+<i># The bank server: opens the key, checks the money, locks the amount for the store</i>
+name, card, amount = unlock(key, ray_secret).split(", ")
+if float(amount) &gt; ray_money:
+    exit("Not enough money")
+ray_money -= float(amount)
+store_key = lock(amount, store_secret)
+print("Key for the store:", store_key)
+
+<i># The store: opens its key and gets the amount</i>
+store_money += float(unlock(store_key, store_secret))
+print(f"Ray has ${ray_money:,.2f} and the store has ${store_money:,.2f}")</pre>
+      </div>
+    </section>
+
+    <!-- 3. Short answers -->
+    <section class="chapter" id="answers">
+      <h2>Good to know</h2>
+      <div class="answers">
+        <div>
+          <h3>Why can nobody read the key?</h3>
+          <p>You need the secret to open it. The secret has 256 random bits, and there are far too many possibilities to try.</p>
+        </div>
+        <div>
+          <h3>Why does the store get a new key?</h3>
+          <p>The store only needs the amount. Ray's name and card number stay at the bank.</p>
+        </div>
+        <div>
+          <h3>Can a real bank use HabNet?</h3>
+          <p>No, it is a demonstration. The mixing uses <a href="https://csrc.nist.gov/pubs/fips/202/final">SHAKE-256</a>, an official standard. A real system also refuses a key that was changed or already used.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 4. Footer -->
+  <footer class="footer">
+    <div class="inner">
+      <a class="logo" href="#top"><img src="bank_logo.png" alt="">NajemBank</a>
+
+      <nav class="footer-links" aria-label="Footer">
+        <div>
+          <h3>HabNet</h3>
+          <ul>
+            <li><a href="#top">The path of a payment</a></li>
+            <li><a href="#algorithm">algorithm.py</a></li>
+            <li><a href="#answers">Good to know</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Banking</h3>
+          <ul>
+            <li><a href="account.html">Sign in</a></li>
+            <li><a href="account.html">My balance</a></li>
+            <li><a href="account.html">My card</a></li>
+            <li><a href="account.html">My transactions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Payments</h3>
+          <ul>
+            <li><a href="checkout.html">Tap to pay</a></li>
+            <li><a href="checkout.html">Pay one dollar</a></li>
+            <li><a href="account.html">See the payment</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Company</h3>
+          <ul>
+            <li><a href="index.html">Welcome page</a></li>
+            <li><a href="index.html#clients">Our clients</a></li>
+            <li><a href="index.html#future">Our future</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Lebanon</h3>
+          <ul>
+            <li><a href="index.html#lebanon">Proud to be Lebanese</a></li>
+            <li><a href="index.html#lebanese-flag">The flag</a></li>
+            <li><a href="index.html#map">The map</a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <p class="small-print" id="small-print">NajemBank is a school project and not a real bank. HabNet is a simulation and does not move real money. The card number and the balances are examples. This page does not save or send any information.</p>
+
+      <div class="footer-bottom">
+        <span class="language">
+          <svg viewBox="-128 0 768 512" aria-hidden="true">
+            <path fill="#ee161f" d="M-128 0h768v512h-768z"/>
+            <path fill="#fff" d="M-128 128h768v256h-768z"/>
+            <path fill="#00a850" d="M252.1 130c-7.8 15.5-13 15.5-26 26-5.2 5.1-13 7.7-2.6 13-10.5 5.1-15.7 7.7-20.9 18.1l2.6 2.6s10-4.8 10.4-2.6c1.8 2.1-13 10-14.9 11.3l-11 7c-13.1 10.3-21 7.7-28.7 23.3l26-2.6c5.2 18.2-13 20.8-26 28.6l-20.9 13c5.3 18.2 20.9 7.8 33.9 2.6l2.6 2.6v5.2l-26 13s-30.8 17.6-31.3 18.2c-.2 1 0 5.2 0 5.2 10.4 2.6 26 5.2 36.5 0 13-5.2 15.6-10.4 31.2-10.4a101 101 0 0 1-52 20.8v10.4c15.6 0 26 0 39-2.6l33.8-10.4c7.8 0 15.7 7.8 13 15.6-7.7 28.6-39 23.4-49.4 46.8L213 369c10.4-5.2 20.8-10.3 33.8-7.7 15.6 5.2 15.6 15.6 36.4 20.8l-5.2-13c5.2 2.6 10.4 2.6 15.7 5.2 13 5.2 15.6 10.4 31.2 7.8-13-15.6-15.6-13-26-23.4-10.4-15.6-15.7-39 0-41.6l18.2 5.2c18.2 2.6 18.2-2.6 44.2 7.8 15.7 5.2 20.9 13 39 7.8-7.7-18.2-36.3-31.2-54.6-36.4 20.9-13 15.6 5.2 44.3-2.6v-5.2C369.3 278 361.4 265 332.8 265l44.3-5.2v-5.2s-43.7-11.4-44.7-11.9c.3-1.3 1.4-3.3 4.3-4.5 8.3 5.4 33.3 4.8 34.8 4.7-.8-6.4-12.7-11.7-23-16.9 0 0-44.7-27.5-44.9-29.9.9-7 18.3 1.1 37 6.5-5.2-10.4-15.6-15.6-26-18.2l15.6-2.6c-10.4-23.4-36.4-20.8-52-31.2-10.5-7.8-10.5-13-26.1-20.7z"/>
+            <path fill="#fff" fill-rule="evenodd" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.2" d="M224 303c1.9-6.1 4.4-11.6-7.2-16.9s5.8 21.1 7.2 17zm13.7-12.3c-2.3.3-3.6 8.8 1.1 11.2 5.2.8 1-11.1-1.1-11.2m13.5-1c-2.4.8-2.5 12.8 6 10.6 8.6-2.1 0-11.5-6-10.5zM267 259c1.8-3-.1-15-7.4-10s5 10.8 7.4 10m-16-10c2.3-.9 2.5-8.3-4-6.3-6.3 1.9 2.3 7.8 4 6.3m-14.4 2.9s-4.5-6.2-8-4.9c-4.3 4.2 8.3 5 8 4.9M187 271.7c1.9.2 16-2.3 20.9-7.8s-25.1 2.3-25.1 2.4 2.8 4.9 4.2 5.4m141.1-35c.7-1.3-7.5-7.1-12.4-4.8-1.3 4.3 12.4 5.7 12.4 4.8m-27.8-14c1.6-2.2-3.5-11.3-13.7-6.2-10.2 5 10.7 9.8 13.7 6.3zm-32.1-5.3s2.5-8.2 8.6-6.6c7 5.3-8.3 6.9-8.6 6.6m-6-6.2c-1-2.3-7.3-1-14.6 3.9-7.4 4.7 16.8 1.4 14.6-4zm18.7-22.1s6.5-3 8.5 0c2.7 4.3-8.6 0-8.5 0m-5.5-2.9c-1.3-2.6-8.5-2.9-8.3 1-1.2 3 9.4 2.4 8.3-1m-17.2 0c-.7-1.5-11 0-14 6.2 5 2.4 16.3-2.3 14-6.2m-22 6.3s-13.4 8.3-14.3 14.3c.4 5.2 16.8-9.4 16.8-9.4s1.4-5.8-2.4-4.9zm-14.9-7.5c.4-1.7 6.7-5.6 7.2-5.3.5 1.7-5.1 6.3-7.2 5.3m4.3 31.6c.3-2.5-16-2.3-9.9 5.2 5.2 6.3 11-4.1 9.9-5.2m-15 10.7c-.8-1.6-2-6-4.2-6.4-1.9 0-11.7 2-12.5 3.6-.4 1.3 4.1 9.4 5.6 9.6 1.8.7 10.9-6 11.2-6.8zm88.4 55.2c.5-1.8 17.3-7.5 23-2 6.8 9.3-23.4 5-23 2m46 10.9c3.7-6.2-11.3-13.6-17.6-6.5 2.2 8.5 14.6 11.6 17.6 6.5"/>
+          </svg>
+          English (Lebanon)</span>
+        <a href="#small-print">Privacy</a>
+        <a href="#small-print">Terms of use</a>
+        <a href="#top">Back to top</a>
+        <span>© NajemBank <span id="year"></span></span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // ===== Settings: the same client, card and balance as account.html =====
+    const PAYMENT = 'Ray Haber, 9909 8361 1212 4821, 1.00';   // name, card number, amount
+    const CLIENT_MONEY = 3580.59;
+    const STORE_MONEY = 1250.00;
+    const TRAVEL_TIME = 2300;                       // milliseconds from one stop to the next
+    const MIX_TIME = 1800;                          // milliseconds: a text turns into a key, or a key into a text
+
+    // ===== Small helpers =====
+    const $ = (id) => document.getElementById(id);
+    const toHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const fromHex = (hex) => Uint8Array.from(hex.match(/../g), (pair) => parseInt(pair, 16));
+    const join = (...parts) => Uint8Array.from(parts.flatMap((part) => [...part]));
+    const randomBytes = (count) => crypto.getRandomValues(new Uint8Array(count));
+    const spaced = (hex) => hex.match(/.{1,4}/g).join(' ');
+    const money = (amount) => amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+
+    // ===== The same three functions as algorithm.py, in JavaScript =====
+    function mix(text, secret) {
+      const hidden = shake256(secret, text.length);
+      return text.map((byte, i) => byte ^ hidden[i]);
+    }
+
+    function lock(text, secret) {
+      const number = randomBytes(8);
+      return toHex(join(number, mix(new TextEncoder().encode(text), join(secret, number))));
+    }
+
+    function unlock(key, secret) {
+      const bytes = fromHex(key), number = bytes.slice(0, 8), lockedText = bytes.slice(8);
+      return new TextDecoder().decode(mix(lockedText, join(secret, number)));
+    }
+
+    // Python has SHAKE-256 built in, a browser doesn't. This is the same standard (FIPS 202)
+    function shake256(input, length) {
+      const BLOCK = 136, ALL = 2n ** 64n - 1n;
+      const turn = (x, n) => ((x << n) | (x >> (64n - n))) & ALL;
+      let state = Array(25).fill(0n);
+
+      function shake() {
+        let bit = 1;
+        for (let round = 0; round < 24; round++) {
+          const column = [0, 1, 2, 3, 4].map((x) => state[x] ^ state[x + 5] ^ state[x + 10] ^ state[x + 15] ^ state[x + 20]);
+          state = state.map((lane, i) => lane ^ column[(i + 4) % 5] ^ turn(column[(i + 1) % 5], 1n));
+          let x = 1, y = 0, moving = state[1];
+          for (let t = 0; t < 24; t++) {
+            [x, y] = [y, (2 * x + 3 * y) % 5];
+            const next = state[x + 5 * y];
+            state[x + 5 * y] = turn(moving, BigInt((t + 1) * (t + 2) / 2 % 64));
+            moving = next;
+          }
+          state = state.map((lane, i, all) => {
+            const row = i - i % 5;
+            return lane ^ (all[row + (i + 1) % 5] ^ ALL) & all[row + (i + 2) % 5];
+          });
+          for (let j = 0; j < 7; j++) {
+            bit = ((bit << 1) ^ ((bit >> 7) * 0x71)) % 256;
+            if (bit & 2) state[0] ^= 1n << BigInt(2 ** j - 1);
+          }
+        }
+      }
+
+      const data = new Uint8Array((Math.floor(input.length / BLOCK) + 1) * BLOCK);
+      data.set(input);
+      data[input.length] = 0x1f;
+      data[data.length - 1] |= 0x80;
+      const view = new DataView(data.buffer);
+      for (let start = 0; start < data.length; start += BLOCK) {
+        for (let i = 0; i < BLOCK / 8; i++) state[i] ^= view.getBigUint64(start + i * 8, true);
+        shake();
+      }
+
+      const result = new Uint8Array(length);
+      for (let i = 0; i < length; i++) {
+        const place = i % BLOCK;
+        if (i && place === 0) shake();
+        result[i] = Number(state[place >> 3] >> BigInt(place % 8 * 8) & 255n);
+      }
+      return result;
+    }
+
+    // ===== One payment, with the same three stops as algorithm.py =====
+    function pay() {
+      const raySecret = randomBytes(32);            // only Ray's card and the bank have it
+      const storeSecret = randomBytes(32);          // only the store and the bank have it
+      const p = {};
+
+      // the client
+      p.key = lock(PAYMENT, raySecret);
+
+      // the bank server
+      p.opened = unlock(p.key, raySecret);
+      const amount = p.opened.split(', ')[2];
+      p.enough = Number(amount) <= CLIENT_MONEY;
+      p.storeKey = lock(amount, storeSecret);
+
+      // the store
+      p.amount = Number(unlock(p.storeKey, storeSecret));
+      return p;
+    }
+
+    // ===== Showing the values. Each value stays hidden until its step =====
+    // step 0: start, 1: the key is made, 2: at the bank server, 3: at the store
+    let p, step = 0;
+
+    function show() {
+      const place = Math.max(step - 1, 0);
+      document.querySelectorAll('.stop').forEach((stop, i) => {
+        stop.classList.toggle('reached', i <= place);
+        stop.classList.toggle('now', i === place);
+      });
+      const put = (id, firstStep, text, before = text.replace(/\S/g, '•')) => {
+        $(id).textContent = step >= firstStep ? text : before;
+        $(id).classList.toggle('ready', step >= firstStep);
+      };
+      put('payment', 0, PAYMENT);
+      put('clientKey', 1, spaced(p.key));
+      put('opened', 2, p.opened);
+      put('bankCheck', 2, p.enough ? 'Ray has enough money' : 'Not enough money', 'Waiting for the key');
+      put('storeKey', 2, spaced(p.storeKey));
+      put('amount', 3, money(p.amount), 'Waiting for the key');
+      put('clientMoney', 0, money(CLIENT_MONEY) + (step >= 2 ? ` → ${money(CLIENT_MONEY - p.amount)}` : ''));
+      put('storeMoney', 3, `${money(STORE_MONEY)} → ${money(STORE_MONEY + p.amount)}`, money(STORE_MONEY));
+      $('bankCheck').classList.toggle('check', step >= 2 && p.enough);
+      $('button').textContent = ['Create the Key', 'Send to the Bank', 'Send to the Store', 'Start Again'][step];
+    }
+
+    // the first letter of the payment, bit by bit
+    function showLetter() {
+      const letter = PAYMENT.charCodeAt(0), locked = fromHex(p.key)[8];
+      const bits = (number) => number.toString(2).padStart(8, '0').replace(/(....)/, '$1 ');
+      $('letter').innerHTML = [[`The letter ${PAYMENT[0]}`, letter], ['Hidden byte', letter ^ locked], ['In the key', locked]]
+        .map(([name, number]) => `<tr><td>${name}</td><td>${number}</td><td>${bits(number)}</td></tr>`).join('');
+    }
+
+    // ===== The path: a curved line through the middle of the three drawings =====
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let position = 0;                               // 0 = client, 1 = server, 2 = store
+    let lengths = [0, 0, 0];                        // how far each stop is along the line
+
+    function drawPath() {
+      const box = $('path').getBoundingClientRect();
+      const [a, b, c] = [...document.querySelectorAll('.art')].map((art) => {
+        const r = art.getBoundingClientRect();
+        return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top };
+      });
+      const goesDown = b.y - a.y > 150;             // phones: from top to bottom
+      const curve = (from, to, side) => {
+        const x = (to.x - from.x) * .42, y = (to.y - from.y) * .42;
+        const [bendX, bendY] = goesDown ? [side * 38, 0] : [0, side * 140];
+        return ` C ${from.x + x + bendX} ${from.y + y + bendY}, ${to.x - x + bendX} ${to.y - y + bendY}, ${to.x} ${to.y}`;
+      };
+      const firstHalf = `M ${a.x} ${a.y}` + curve(a, b, 1);
+      $('road').setAttribute('d', firstHalf);
+      lengths[1] = $('road').getTotalLength();
+      $('road').setAttribute('d', firstHalf + curve(b, c, -1));
+      lengths[2] = $('road').getTotalLength();
+      $('lit').setAttribute('d', $('road').getAttribute('d'));
+      $('label').dataset.side = goesDown ? 'right' : 'top';
+      placeLight();
+    }
+
+    function placeLight() {
+      const last = Math.min(Math.floor(position), 1);
+      const length = lengths[last] + (lengths[last + 1] - lengths[last]) * (position - last);
+      const { x, y } = $('road').getPointAtLength(length);
+      $('lit').style.strokeDasharray = `${length} ${lengths[2] + 50}`;
+      $('lit').style.opacity = length ? 1 : 0;
+      $('light').setAttribute('cx', x);
+      $('light').setAttribute('cy', y);
+      $('label').style.transform = $('label').dataset.side === 'right'
+        ? `translate(${x + 20}px, ${y}px) translateY(-50%)`
+        : position < 1 ? `translate(${x}px, ${y - 22}px) translate(-50%, -100%)` : `translate(${x}px, ${y + 22}px) translateX(-50%)`;
+    }
+
+    // ===== Movement =====
+    // the light travels to the next stop
+    async function travel(key) {
+      const from = position, start = performance.now();
+      $('label').textContent = `Key: ${spaced(key).slice(0, 14)} …`;
+      $('label').classList.add('on');
+
+      // on phones the path goes down, so the page scrolls together with the light
+      const goesDown = $('label').dataset.side === 'right';
+      const scrollStart = scrollY, distance = document.querySelectorAll('.stop')[from + 1].getBoundingClientRect().top - 92;
+      while (true) {
+        const t = calm ? 1 : Math.min((performance.now() - start) / TRAVEL_TIME, 1);
+        const way = t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);               // starts and stops softly
+        position = from + way;
+        placeLight();
+        if (goesDown) scrollTo({ top: scrollStart + distance * way, behavior: 'instant' });
+        if (t === 1) break;
+        if (t > .88) $('label').classList.remove('on');
+        await nextFrame();
+      }
+      $('label').classList.remove('on');
+    }
+
+    // the algorithm at work: one text turns into another, letter by letter
+    async function transform(element, before, after) {
+      const length = Math.max(before.length, after.length), start = performance.now();
+      element.classList.add('ready');
+      for (let t = 0; t < 1; await nextFrame()) {
+        t = calm ? 1 : Math.min((performance.now() - start) / MIX_TIME, 1);
+        const done = t * (length + 14);
+        element.textContent = Array.from({ length }, (_, i) => {
+          if (i < done - 14) return after[i] ?? '';
+          return i < done ? Math.floor(Math.random() * 16).toString(16) : before[i] ?? '•';
+        }).join('');
+      }
+      element.textContent = after;
+    }
+
+    // ===== The button: one step at a time =====
+    let moving = false;
+
+    function busy(text) {
+      moving = Boolean(text);
+      $('button').classList.toggle('busy', moving);
+      if (text) $('button').textContent = text;
+    }
+
+    async function next() {
+      if (moving) return;
+      if (step === 0) {
+        busy('Creating the key…');
+        await transform($('clientKey'), PAYMENT, spaced(p.key));
+        $('status').textContent = 'The payment is now a key.';
+      } else if (step === 1) {
+        busy('Sending the key…');
+        await travel(p.key);
+        $('status').textContent = 'The bank server opened the key and checked it.';
+      } else if (step === 2) {
+        busy('Sending the key…');
+        await travel(p.storeKey);
+        document.querySelectorAll('.stop')[2].classList.add('reached', 'now');
+        busy('Opening the key…');
+        await transform($('amount'), spaced(p.storeKey), money(p.amount));
+        $('status').textContent = 'The store opened its key and received $1.00.';
+      } else {
+        newPayment();
+        backTo(0);
+        busy('');
+        $('status').textContent = 'New payment.';
+        return;
+      }
+      step++;
+      busy('');
+      show();
+    }
+
+    // left arrow: one step back, without movement
+    function goBack() {
+      if (moving || step === 0) return;
+      step--;
+      backTo(Math.max(step - 1, 0));
+      show();
+    }
+
+    function backTo(stop) {
+      position = stop;
+      placeLight();
+      if ($('label').dataset.side === 'right') document.querySelectorAll('.stop')[stop].scrollIntoView();
+    }
+
+    function newPayment() {
+      p = pay();
+      step = 0;
+      show();
+      showLetter();
+    }
+
+    $('button').addEventListener('click', next);
+    document.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.target.closest?.('pre')) return;
+      if (event.key === 'ArrowRight' && step < 3) next();
+      if (event.key === 'ArrowLeft') goBack();
+    });
+
+    // ===== Drawings: the parts that repeat =====
+    $('units').innerHTML = [0, 1, 2, 3, 4].map((i) => {
+      const y = 17 + i * 38;
+      if (i === 2) return `<rect x="12" y="${y - 2}" width="126" height="35" rx="9" fill="#5b93ff" fill-opacity=".5" stroke="#a9c4ff" stroke-opacity=".7"/><text x="75" y="${y + 21.5}">HabNet</text>`;
+      return `<rect x="15" y="${y}" width="120" height="31" rx="8" fill="#fff" fill-opacity=".09"/>
+        <circle cx="30" cy="${y + 15.5}" r="3.6"/><circle cx="43" cy="${y + 15.5}" r="3.6"/>
+        <path d="M72 ${y + 15.5}h49" stroke="#fff" stroke-opacity=".34" stroke-width="4" stroke-linecap="round"/>`;
+    }).join('');
+    $('awning').innerHTML = [0, 1, 2, 3, 4, 5].map((i) =>
+      `<path d="M${10 + i * 26} 14h26v42a13 13 0 0 1-26 0Z" fill="${i % 2 ? '#4d82f3' : '#f5f5f7'}"/>`).join('');
+    $('year').textContent = new Date().getFullYear();
+
+    // ===== Start =====
+    newPayment();
+    drawPath();
+    new ResizeObserver(drawPath).observe($('path'));
+  </script>
+</body>
+</html>

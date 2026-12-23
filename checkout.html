@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#000000">
+  <title>NajemBank · Tap to Pay</title>
+  <link rel="icon" href="bank_icon.png">
+  <link rel="apple-touch-icon" href="bank_icon.png">
+  <style>
+    :root {
+      --bg: #000;
+      --text: #f5f5f7;
+      --muted: #98989f;
+      --green: #30d158;
+      --size: 220px;                                /* size of the circle area */
+
+      --ease: cubic-bezier(.22, 1, .36, 1);         /* smooth ease-out */
+      --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+      --spring: cubic-bezier(.34, 1.56, .64, 1);    /* small overshoot */
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+    }
+    body[data-state="ready"] { cursor: pointer; }
+
+    /* ---------- Top ---------- */
+    .status {
+      height: 88px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* same logo as in the header of account.html */
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -.01em;
+    }
+    .logo img { width: 28px; height: 28px; }
+
+    /* ---------- Main ---------- */
+    .screen {
+      flex: 1;
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 44px;
+      padding: 0 28px 72px;
+      text-align: center;
+    }
+
+    .label {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .amount {
+      margin-top: 10px;
+      font-size: clamp(56px, 15vw, 84px);
+      font-weight: 600;
+      letter-spacing: -.02em;
+      line-height: 1;
+    }
+    .currency {
+      margin-left: 8px;
+      font-size: .24em;
+      font-weight: 500;
+      letter-spacing: .06em;
+      color: var(--muted);
+    }
+
+    /* ---------- Circle area (all layers stacked) ---------- */
+    .stage {
+      position: relative;
+      z-index: 0;
+      display: grid;
+      grid-template: var(--size) / var(--size);
+      place-items: center;
+    }
+    .stage > * { grid-area: 1 / 1; }
+
+    /* soft green light behind everything when approved */
+    .glow {
+      position: absolute;
+      z-index: -1;
+      left: 50%;
+      top: 50%;
+      width: calc(var(--size) * 2.6);
+      height: calc(var(--size) * 2.6);
+      margin: calc(var(--size) * -1.3) 0 0 calc(var(--size) * -1.3);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(48, 209, 88, .22) 0%, rgba(48, 209, 88, .06) 35%, transparent 65%);
+      opacity: 0;
+      transform: scale(.6);
+      pointer-events: none;
+    }
+    [data-state="approved"] .glow {
+      opacity: 1;
+      transform: none;
+      transition: opacity 1s var(--ease) .2s, transform 1.4s var(--ease) .2s;
+    }
+
+    /* ripples that invite you to tap */
+    .ripples {
+      width: var(--size);
+      height: var(--size);
+      display: grid;
+      transition: opacity .5s var(--ease);
+    }
+    .ripples span {
+      grid-area: 1 / 1;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, .16);
+      opacity: 0;
+      animation: ripple 3s var(--ease) infinite;
+    }
+    .ripples span:nth-child(2) { animation-delay: 1s; }
+    .ripples span:nth-child(3) { animation-delay: 2s; }
+    [data-state="reading"] .ripples span { border-color: rgba(255, 255, 255, .3); animation-duration: 1.2s; }
+    [data-state="reading"] .ripples span:nth-child(2) { animation-delay: .4s; }
+    [data-state="reading"] .ripples span:nth-child(3) { animation-delay: .8s; }
+    [data-state="processing"] .ripples,
+    [data-state="approved"] .ripples { opacity: 0; }
+
+    /* progress ring */
+    .ring {
+      width: var(--size);
+      height: var(--size);
+      opacity: 0;
+      transition: opacity .5s var(--ease);
+    }
+    .ring circle { fill: none; stroke-width: 6; }
+    .track { stroke: rgba(255, 255, 255, .1); }
+    .arc {
+      stroke: var(--text);
+      stroke-linecap: round;
+      stroke-dasharray: 0 1;
+      opacity: 0;
+      transition: stroke .5s var(--ease), opacity .3s var(--ease);
+    }
+    body:not([data-state="ready"]) .ring { opacity: 1; }
+    [data-state="processing"] .arc,
+    [data-state="approved"] .arc { opacity: 1; }
+    [data-state="approved"] .arc { stroke: var(--green); }
+    [data-state="approved"] .ring { animation: ringPop .7s var(--spring); }
+
+    /* contactless symbol */
+    .contactless {
+      width: calc(var(--size) * .4);
+      height: calc(var(--size) * .4);
+      transition: opacity .45s var(--ease), transform .6s var(--ease), filter .45s var(--ease);
+    }
+    .contactless path {
+      fill: none;
+      stroke: var(--text);
+      stroke-width: 4.5;
+      stroke-linecap: round;
+      animation: wave 2s var(--ease-in-out) infinite;
+    }
+    .contactless path:nth-child(2) { animation-delay: .15s; }
+    .contactless path:nth-child(3) { animation-delay: .3s; }
+    .contactless path:nth-child(4) { animation-delay: .45s; }
+    [data-state="reading"] .contactless {
+      transform: scale(1.06);
+      filter: drop-shadow(0 0 14px rgba(255, 255, 255, .45));
+    }
+    [data-state="reading"] .contactless path { animation-duration: .8s; }
+    [data-state="processing"] .contactless,
+    [data-state="approved"] .contactless {
+      opacity: 0;
+      transform: scale(.6);
+      filter: blur(8px);
+    }
+
+    /* percentage in the middle of the ring */
+    .percent {
+      font-size: 46px;
+      font-weight: 600;
+      letter-spacing: -.02em;
+      font-variant-numeric: tabular-nums;
+      opacity: 0;
+      transform: scale(.85);
+      filter: blur(6px);
+      transition: opacity .4s var(--ease), transform .5s var(--ease), filter .4s var(--ease);
+    }
+    .percent small { font-size: 20px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+    [data-state="processing"] .percent {
+      opacity: 1;
+      transform: none;
+      filter: none;
+      transition: opacity .5s var(--ease) .25s, transform .7s var(--spring) .25s, filter .5s var(--ease) .25s;
+    }
+
+    /* check mark */
+    .check {
+      width: var(--size);
+      height: var(--size);
+      transform: scale(.85);
+    }
+    .check path {
+      fill: none;
+      stroke: var(--green);
+      stroke-width: 12;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 1 2;
+      stroke-dashoffset: 1.1;
+    }
+    [data-state="approved"] .check {
+      transform: none;
+      transition: transform .8s var(--spring) .3s;
+    }
+    [data-state="approved"] .check path {
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset .5s var(--ease-in-out) .35s;
+    }
+
+    /* one green ring that spreads out on approval */
+    .pulse {
+      width: var(--size);
+      height: var(--size);
+      border-radius: 50%;
+      border: 3px solid var(--green);
+      opacity: 0;
+    }
+    [data-state="approved"] .pulse { animation: pulse 1s var(--ease) .15s; }
+
+    /* ---------- Text ---------- */
+    .message { min-height: 86px; }
+    .title {
+      font-size: 30px;
+      font-weight: 600;
+      letter-spacing: -.02em;
+      transition: color .5s var(--ease);
+    }
+    .sub { margin-top: 10px; font-size: 17px; color: var(--muted); }
+    [data-state="approved"] .title { color: var(--green); }
+
+    /* text changes with a soft blur cross-fade */
+    .swap { transition: opacity .3s var(--ease), filter .3s var(--ease), transform .45s var(--ease); }
+    .swap.out {
+      opacity: 0;
+      filter: blur(6px);
+      transform: scale(.97);
+      transition-duration: .18s;
+    }
+
+    /* ---------- Keyframes ---------- */
+    @keyframes ripple {
+      0%   { transform: scale(.5);  opacity: 0; }
+      20%  { opacity: 1; }
+      100% { transform: scale(1.2); opacity: 0; }
+    }
+    @keyframes wave {
+      0%, 100% { opacity: .25; }
+      40%      { opacity: 1; }
+    }
+    @keyframes ringPop {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+    @keyframes pulse {
+      0%   { transform: scale(1);    opacity: .7; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+
+    /* ---------- Smaller screens ---------- */
+    @media (max-height: 720px) {
+      :root { --size: 180px; }
+      .screen { gap: 28px; padding-bottom: 24px; }
+      .percent { font-size: 38px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        transition-delay: 0s !important;
+      }
+    }
+  </style>
+</head>
+<body data-state="ready">
+
+  <header class="status">
+    <span class="logo"><img src="bank_logo.png" alt="">NajemBank</span>
+  </header>
+
+  <main class="screen">
+    <div>
+      <p class="label">Total</p>
+      <p class="amount"><span id="price">$1.00</span><span class="currency">USD</span></p>
+    </div>
+
+    <div class="stage" aria-hidden="true">
+      <div class="glow"></div>
+
+      <div class="ripples"><span></span><span></span><span></span></div>
+
+      <svg class="ring" viewBox="0 0 220 220">
+        <circle class="track" cx="110" cy="110" r="104" />
+        <circle class="arc" id="arc" cx="110" cy="110" r="104" pathLength="1" transform="rotate(-90 110 110)" />
+      </svg>
+
+      <svg class="contactless" viewBox="0 0 64 64">
+        <path d="M15.66 25.57 A10 10 0 0 1 15.66 38.43" />
+        <path d="M23.32 19.14 A20 20 0 0 1 23.32 44.86" />
+        <path d="M30.98 12.72 A30 30 0 0 1 30.98 51.28" />
+        <path d="M38.64 6.29 A40 40 0 0 1 38.64 57.71" />
+      </svg>
+
+      <div class="percent"><span id="pct">0</span><small>%</small></div>
+
+      <svg class="check" viewBox="0 0 220 220">
+        <path d="M70 111 L96 137 L150 83" pathLength="1" />
+      </svg>
+
+      <div class="pulse"></div>
+    </div>
+
+    <div class="message swap" id="message" role="status" aria-live="polite">
+      <h1 class="title" id="title">Tap to pay</h1>
+      <p class="sub swap" id="sub">Hold your card near the screen</p>
+    </div>
+  </main>
+
+  <script>
+    // ===== Settings =====
+    const AMOUNT = 1;
+    const CURRENCY = 'USD';
+
+    // Progress steps: [milliseconds after start, percent]
+    // Uneven on purpose, so it feels like a real machine talking to the bank.
+    const PROGRESS = [
+      [0, 0], [400, 12], [700, 19], [1200, 27], [1500, 31], [1900, 48],
+      [2300, 56], [2700, 63], [3000, 78], [3300, 88], [3700, 100],
+    ];
+
+    // ===== Setup =====
+    const $ = (id) => document.getElementById(id);
+    $('price').textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: CURRENCY }).format(AMOUNT);
+
+    // fade text out (blur), change it, fade it back in
+    function swap(el, update) {
+      el.classList.add('out');
+      setTimeout(() => {
+        update();
+        el.classList.remove('out');
+      }, 180);
+    }
+
+    function setState(state, title, sub) {
+      document.body.dataset.state = state;
+      swap($('message'), () => {
+        $('title').textContent = title;
+        $('sub').textContent = sub;
+      });
+    }
+
+    // Fills the ring smoothly, following the PROGRESS steps
+    function runProgress(onFinish) {
+      const start = performance.now();
+      const end = PROGRESS[PROGRESS.length - 1][0];
+      let step = 'Connecting…';
+
+      function frame(now) {
+        const t = Math.min(now - start, end);
+
+        let i = 0;
+        while (i < PROGRESS.length - 2 && t > PROGRESS[i + 1][0]) i++;
+        const [t0, p0] = PROGRESS[i];
+        const [t1, p1] = PROGRESS[i + 1];
+        const k = (t - t0) / (t1 - t0);
+        const eased = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        const percent = p0 + (p1 - p0) * eased;
+
+        $('arc').style.strokeDasharray = `${percent / 100} 1`;
+        $('pct').textContent = Math.round(percent);
+
+        const next = percent < 35 ? 'Connecting…' : percent < 75 ? 'Authorizing…' : 'Verifying…';
+        if (next !== step) {
+          step = next;
+          swap($('sub'), () => { $('sub').textContent = next; });
+        }
+
+        if (t < end) requestAnimationFrame(frame);
+        else onFinish();
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    // ===== Payment flow (runs once; refresh the page to start again) =====
+    let started = false;
+
+    function tap() {
+      if (started) return;
+      started = true;
+      wakeAudio();
+
+      // 1. Card detected
+      setState('reading', 'Reading card…', 'Keep your card still');
+
+      // 2. Processing: ring fills up with the percentage (about 4 seconds)
+      setTimeout(() => {
+        beep(1800, 0.12);
+        setState('processing', 'Processing', 'Connecting…');
+
+        runProgress(() => {
+          // 3. Approved (stays on screen)
+          setTimeout(() => {
+            setState('approved', 'Approved', 'Thank you!');
+            chime();
+          }, 350);
+        });
+      }, 1400);
+    }
+
+    // ===== Sounds =====
+    let audio = null;
+
+    function wakeAudio() {
+      try {
+        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+        audio.resume();
+      } catch (e) {
+        audio = null;
+      }
+    }
+
+    function tone(freq, volume, length, delay = 0) {
+      if (!audio) return;
+      const t = audio.currentTime + delay;
+      const osc = audio.createOscillator();
+      const vol = audio.createGain();
+      osc.frequency.value = freq;
+      vol.gain.setValueAtTime(0.0001, t);
+      vol.gain.exponentialRampToValueAtTime(volume, t + 0.008);
+      vol.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      osc.connect(vol).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + length + 0.05);
+    }
+
+    // short reader beep
+    function beep(freq, length) {
+      tone(freq, 0.1, length);
+    }
+
+    // soft two-note success chime
+    function chime() {
+      tone(1318.5, 0.14, 0.6);
+      tone(1760, 0.14, 0.9, 0.12);
+      tone(3520, 0.03, 0.7, 0.12);
+    }
+
+    // ===== Tap = click anywhere with the mouse =====
+    document.addEventListener('click', tap);
+  </script>
+</body>
+</html>
